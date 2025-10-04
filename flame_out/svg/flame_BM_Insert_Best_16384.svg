@@ -1,0 +1,842 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" width="1200" height="630" onload="init(evt)" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<!-- Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples. -->
+<!-- NOTES:  -->
+<defs>
+	<linearGradient id="background" y1="0" y2="1" x1="0" x2="0" >
+		<stop stop-color="#eeeeee" offset="5%" />
+		<stop stop-color="#eeeeb0" offset="95%" />
+	</linearGradient>
+</defs>
+<style type="text/css">
+	text { font-family:Verdana; font-size:12px; fill:rgb(0,0,0); }
+	#search, #ignorecase { opacity:0.1; cursor:pointer; }
+	#search:hover, #search.show, #ignorecase:hover, #ignorecase.show { opacity:1; }
+	#subtitle { text-anchor:middle; font-color:rgb(160,160,160); }
+	#title { text-anchor:middle; font-size:17px}
+	#unzoom { cursor:pointer; }
+	#frames > *:hover { stroke:black; stroke-width:0.5; cursor:pointer; }
+	.hide { display:none; }
+	.parent { opacity:0.5; }
+</style>
+<script type="text/ecmascript">
+<![CDATA[
+	"use strict";
+	var details, searchbtn, unzoombtn, matchedtxt, svg, searching, currentSearchTerm, ignorecase, ignorecaseBtn;
+	function init(evt) {
+		details = document.getElementById("details").firstChild;
+		searchbtn = document.getElementById("search");
+		ignorecaseBtn = document.getElementById("ignorecase");
+		unzoombtn = document.getElementById("unzoom");
+		matchedtxt = document.getElementById("matched");
+		svg = document.getElementsByTagName("svg")[0];
+		searching = 0;
+		currentSearchTerm = null;
+
+		// use GET parameters to restore a flamegraphs state.
+		var params = get_params();
+		if (params.x && params.y)
+			zoom(find_group(document.querySelector('[x="' + params.x + '"][y="' + params.y + '"]')));
+                if (params.s) search(params.s);
+	}
+
+	// event listeners
+	window.addEventListener("click", function(e) {
+		var target = find_group(e.target);
+		if (target) {
+			if (target.nodeName == "a") {
+				if (e.ctrlKey === false) return;
+				e.preventDefault();
+			}
+			if (target.classList.contains("parent")) unzoom(true);
+			zoom(target);
+			if (!document.querySelector('.parent')) {
+				// we have basically done a clearzoom so clear the url
+				var params = get_params();
+				if (params.x) delete params.x;
+				if (params.y) delete params.y;
+				history.replaceState(null, null, parse_params(params));
+				unzoombtn.classList.add("hide");
+				return;
+			}
+
+			// set parameters for zoom state
+			var el = target.querySelector("rect");
+			if (el && el.attributes && el.attributes.y && el.attributes._orig_x) {
+				var params = get_params()
+				params.x = el.attributes._orig_x.value;
+				params.y = el.attributes.y.value;
+				history.replaceState(null, null, parse_params(params));
+			}
+		}
+		else if (e.target.id == "unzoom") clearzoom();
+		else if (e.target.id == "search") search_prompt();
+		else if (e.target.id == "ignorecase") toggle_ignorecase();
+	}, false)
+
+	// mouse-over for info
+	// show
+	window.addEventListener("mouseover", function(e) {
+		var target = find_group(e.target);
+		if (target) details.nodeValue = "Function: " + g_to_text(target);
+	}, false)
+
+	// clear
+	window.addEventListener("mouseout", function(e) {
+		var target = find_group(e.target);
+		if (target) details.nodeValue = ' ';
+	}, false)
+
+	// ctrl-F for search
+	// ctrl-I to toggle case-sensitive search
+	window.addEventListener("keydown",function (e) {
+		if (e.keyCode === 114 || (e.ctrlKey && e.keyCode === 70)) {
+			e.preventDefault();
+			search_prompt();
+		}
+		else if (e.ctrlKey && e.keyCode === 73) {
+			e.preventDefault();
+			toggle_ignorecase();
+		}
+	}, false)
+
+	// functions
+	function get_params() {
+		var params = {};
+		var paramsarr = window.location.search.substr(1).split('&');
+		for (var i = 0; i < paramsarr.length; ++i) {
+			var tmp = paramsarr[i].split("=");
+			if (!tmp[0] || !tmp[1]) continue;
+			params[tmp[0]]  = decodeURIComponent(tmp[1]);
+		}
+		return params;
+	}
+	function parse_params(params) {
+		var uri = "?";
+		for (var key in params) {
+			uri += key + '=' + encodeURIComponent(params[key]) + '&';
+		}
+		if (uri.slice(-1) == "&")
+			uri = uri.substring(0, uri.length - 1);
+		if (uri == '?')
+			uri = window.location.href.split('?')[0];
+		return uri;
+	}
+	function find_child(node, selector) {
+		var children = node.querySelectorAll(selector);
+		if (children.length) return children[0];
+	}
+	function find_group(node) {
+		var parent = node.parentElement;
+		if (!parent) return;
+		if (parent.id == "frames") return node;
+		return find_group(parent);
+	}
+	function orig_save(e, attr, val) {
+		if (e.attributes["_orig_" + attr] != undefined) return;
+		if (e.attributes[attr] == undefined) return;
+		if (val == undefined) val = e.attributes[attr].value;
+		e.setAttribute("_orig_" + attr, val);
+	}
+	function orig_load(e, attr) {
+		if (e.attributes["_orig_"+attr] == undefined) return;
+		e.attributes[attr].value = e.attributes["_orig_" + attr].value;
+		e.removeAttribute("_orig_"+attr);
+	}
+	function g_to_text(e) {
+		var text = find_child(e, "title").firstChild.nodeValue;
+		return (text)
+	}
+	function g_to_func(e) {
+		var func = g_to_text(e);
+		// if there's any manipulation we want to do to the function
+		// name before it's searched, do it here before returning.
+		return (func);
+	}
+	function update_text(e) {
+		var r = find_child(e, "rect");
+		var t = find_child(e, "text");
+		var w = parseFloat(r.attributes.width.value) -3;
+		var txt = find_child(e, "title").textContent.replace(/\([^(]*\)$/,"");
+		t.attributes.x.value = parseFloat(r.attributes.x.value) + 3;
+
+		// Smaller than this size won't fit anything
+		if (w < 2 * 12 * 0.59) {
+			t.textContent = "";
+			return;
+		}
+
+		t.textContent = txt;
+		var sl = t.getSubStringLength(0, txt.length);
+		// check if only whitespace or if we can fit the entire string into width w
+		if (/^ *$/.test(txt) || sl < w)
+			return;
+
+		// this isn't perfect, but gives a good starting point
+		// and avoids calling getSubStringLength too often
+		var start = Math.floor((w/sl) * txt.length);
+		for (var x = start; x > 0; x = x-2) {
+			if (t.getSubStringLength(0, x + 2) <= w) {
+				t.textContent = txt.substring(0, x) + "..";
+				return;
+			}
+		}
+		t.textContent = "";
+	}
+
+	// zoom
+	function zoom_reset(e) {
+		if (e.attributes != undefined) {
+			orig_load(e, "x");
+			orig_load(e, "width");
+		}
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_reset(c[i]);
+		}
+	}
+	function zoom_child(e, x, ratio) {
+		if (e.attributes != undefined) {
+			if (e.attributes.x != undefined) {
+				orig_save(e, "x");
+				e.attributes.x.value = (parseFloat(e.attributes.x.value) - x - 10) * ratio + 10;
+				if (e.tagName == "text")
+					e.attributes.x.value = find_child(e.parentNode, "rect[x]").attributes.x.value + 3;
+			}
+			if (e.attributes.width != undefined) {
+				orig_save(e, "width");
+				e.attributes.width.value = parseFloat(e.attributes.width.value) * ratio;
+			}
+		}
+
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_child(c[i], x - 10, ratio);
+		}
+	}
+	function zoom_parent(e) {
+		if (e.attributes) {
+			if (e.attributes.x != undefined) {
+				orig_save(e, "x");
+				e.attributes.x.value = 10;
+			}
+			if (e.attributes.width != undefined) {
+				orig_save(e, "width");
+				e.attributes.width.value = parseInt(svg.width.baseVal.value) - (10 * 2);
+			}
+		}
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_parent(c[i]);
+		}
+	}
+	function zoom(node) {
+		var attr = find_child(node, "rect").attributes;
+		var width = parseFloat(attr.width.value);
+		var xmin = parseFloat(attr.x.value);
+		var xmax = parseFloat(xmin + width);
+		var ymin = parseFloat(attr.y.value);
+		var ratio = (svg.width.baseVal.value - 2 * 10) / width;
+
+		// XXX: Workaround for JavaScript float issues (fix me)
+		var fudge = 0.0001;
+
+		unzoombtn.classList.remove("hide");
+
+		var el = document.getElementById("frames").children;
+		for (var i = 0; i < el.length; i++) {
+			var e = el[i];
+			var a = find_child(e, "rect").attributes;
+			var ex = parseFloat(a.x.value);
+			var ew = parseFloat(a.width.value);
+			var upstack;
+			// Is it an ancestor
+			if (0 == 0) {
+				upstack = parseFloat(a.y.value) > ymin;
+			} else {
+				upstack = parseFloat(a.y.value) < ymin;
+			}
+			if (upstack) {
+				// Direct ancestor
+				if (ex <= xmin && (ex+ew+fudge) >= xmax) {
+					e.classList.add("parent");
+					zoom_parent(e);
+					update_text(e);
+				}
+				// not in current path
+				else
+					e.classList.add("hide");
+			}
+			// Children maybe
+			else {
+				// no common path
+				if (ex < xmin || ex + fudge >= xmax) {
+					e.classList.add("hide");
+				}
+				else {
+					zoom_child(e, xmin, ratio);
+					update_text(e);
+				}
+			}
+		}
+		search();
+	}
+	function unzoom(dont_update_text) {
+		unzoombtn.classList.add("hide");
+		var el = document.getElementById("frames").children;
+		for(var i = 0; i < el.length; i++) {
+			el[i].classList.remove("parent");
+			el[i].classList.remove("hide");
+			zoom_reset(el[i]);
+			if(!dont_update_text) update_text(el[i]);
+		}
+		search();
+	}
+	function clearzoom() {
+		unzoom();
+
+		// remove zoom state
+		var params = get_params();
+		if (params.x) delete params.x;
+		if (params.y) delete params.y;
+		history.replaceState(null, null, parse_params(params));
+	}
+
+	// search
+	function toggle_ignorecase() {
+		ignorecase = !ignorecase;
+		if (ignorecase) {
+			ignorecaseBtn.classList.add("show");
+		} else {
+			ignorecaseBtn.classList.remove("show");
+		}
+		reset_search();
+		search();
+	}
+	function reset_search() {
+		var el = document.querySelectorAll("#frames rect");
+		for (var i = 0; i < el.length; i++) {
+			orig_load(el[i], "fill")
+		}
+		var params = get_params();
+		delete params.s;
+		history.replaceState(null, null, parse_params(params));
+	}
+	function search_prompt() {
+		if (!searching) {
+			var term = prompt("Enter a search term (regexp " +
+			    "allowed, eg: ^ext4_)"
+			    + (ignorecase ? ", ignoring case" : "")
+			    + "\nPress Ctrl-i to toggle case sensitivity", "");
+			if (term != null) search(term);
+		} else {
+			reset_search();
+			searching = 0;
+			currentSearchTerm = null;
+			searchbtn.classList.remove("show");
+			searchbtn.firstChild.nodeValue = "Search"
+			matchedtxt.classList.add("hide");
+			matchedtxt.firstChild.nodeValue = ""
+		}
+	}
+	function search(term) {
+		if (term) currentSearchTerm = term;
+		if (currentSearchTerm === null) return;
+
+		var re = new RegExp(currentSearchTerm, ignorecase ? 'i' : '');
+		var el = document.getElementById("frames").children;
+		var matches = new Object();
+		var maxwidth = 0;
+		for (var i = 0; i < el.length; i++) {
+			var e = el[i];
+			var func = g_to_func(e);
+			var rect = find_child(e, "rect");
+			if (func == null || rect == null)
+				continue;
+
+			// Save max width. Only works as we have a root frame
+			var w = parseFloat(rect.attributes.width.value);
+			if (w > maxwidth)
+				maxwidth = w;
+
+			if (func.match(re)) {
+				// highlight
+				var x = parseFloat(rect.attributes.x.value);
+				orig_save(rect, "fill");
+				rect.attributes.fill.value = "rgb(230,0,230)";
+
+				// remember matches
+				if (matches[x] == undefined) {
+					matches[x] = w;
+				} else {
+					if (w > matches[x]) {
+						// overwrite with parent
+						matches[x] = w;
+					}
+				}
+				searching = 1;
+			}
+		}
+		if (!searching)
+			return;
+		var params = get_params();
+		params.s = currentSearchTerm;
+		history.replaceState(null, null, parse_params(params));
+
+		searchbtn.classList.add("show");
+		searchbtn.firstChild.nodeValue = "Reset Search";
+
+		// calculate percent matched, excluding vertical overlap
+		var count = 0;
+		var lastx = -1;
+		var lastw = 0;
+		var keys = Array();
+		for (k in matches) {
+			if (matches.hasOwnProperty(k))
+				keys.push(k);
+		}
+		// sort the matched frames by their x location
+		// ascending, then width descending
+		keys.sort(function(a, b){
+			return a - b;
+		});
+		// Step through frames saving only the biggest bottom-up frames
+		// thanks to the sort order. This relies on the tree property
+		// where children are always smaller than their parents.
+		var fudge = 0.0001;	// JavaScript floating point
+		for (var k in keys) {
+			var x = parseFloat(keys[k]);
+			var w = matches[keys[k]];
+			if (x >= lastx + lastw - fudge) {
+				count += w;
+				lastx = x;
+				lastw = w;
+			}
+		}
+		// display matched percent
+		matchedtxt.classList.remove("hide");
+		var pct = 100 * count / maxwidth;
+		if (pct != 100) pct = pct.toFixed(1)
+		matchedtxt.firstChild.nodeValue = "Matched: " + pct + "%";
+	}
+]]>
+</script>
+<rect x="0.0" y="0" width="1200.0" height="630.0" fill="url(#background)"  />
+<text id="title" x="600.00" y="24" >BM_Insert_Best/16384</text>
+<text id="details" x="10.00" y="613" > </text>
+<text id="unzoom" x="10.00" y="24" class="hide">Reset Zoom</text>
+<text id="search" x="1090.00" y="24" >Search</text>
+<text id="ignorecase" x="1174.00" y="24" >ic</text>
+<text id="matched" x="1090.00" y="613" > </text>
+<g id="frames">
+<g >
+<title>_int_malloc (19,209,942 samples, 0.51%)</title><rect x="1157.7" y="101" width="6.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1160.72" y="111.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,497,761,275 samples, 39.76%)</title><rect x="706.8" y="181" width="469.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="709.78" y="191.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>all (3,766,859,227 samples, 100%)</title><rect x="10.0" y="581" width="1180.0" height="15.0" fill="rgb(213,39,9)" rx="2" ry="2" />
+<text  x="13.00" y="591.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,005,109 samples, 0.50%)</title><rect x="1078.5" y="69" width="6.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1081.55" y="79.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="213" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,554,756,716 samples, 67.82%)</title><rect x="375.7" y="293" width="800.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="378.66" y="303.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>operator new (174,377,068 samples, 4.63%)</title><rect x="896.1" y="117" width="54.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="899.11" y="127.5" >opera..</text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkInstance::Run (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="389" width="1180.0" height="15.0" fill="rgb(228,110,26)" rx="2" ry="2" />
+<text  x="13.00" y="399.5" >benchmark::internal::BenchmarkInstance::Run</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="293" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="303.5" ></text>
+</g>
+<g >
+<title>_int_malloc (19,467,439 samples, 0.52%)</title><rect x="968.9" y="53" width="6.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="971.92" y="63.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (19,721,361 samples, 0.52%)</title><rect x="993.3" y="117" width="6.1" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="996.26" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,234,831,243 samples, 85.88%)</title><rect x="162.6" y="341" width="1013.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="165.62" y="351.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>memcpy@plt (19,788,164 samples, 0.53%)</title><rect x="889.9" y="117" width="6.2" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
+<text  x="892.91" y="127.5" ></text>
+</g>
+<g >
+<title>_start (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="549" width="1180.0" height="15.0" fill="rgb(245,185,44)" rx="2" ry="2" />
+<text  x="13.00" y="559.5" >_start</text>
+</g>
+<g >
+<title>malloc (154,710,284 samples, 4.11%)</title><rect x="902.3" y="101" width="48.4" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="905.27" y="111.5" >malloc</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,437,107,661 samples, 64.70%)</title><rect x="412.5" y="277" width="763.5" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="415.52" y="287.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>malloc (38,856,851 samples, 1.03%)</title><rect x="1121.0" y="117" width="12.2" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1123.99" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="229" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,949,594,211 samples, 51.76%)</title><rect x="565.2" y="213" width="610.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="568.24" y="223.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (77,355,384 samples, 2.05%)</title><rect x="1108.9" y="149" width="24.3" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1111.93" y="159.5" >s..</text>
+</g>
+<g >
+<title>void BenchInsertTemplate&lt;BM_Insert_Best (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="373" width="1180.0" height="15.0" fill="rgb(217,57,13)" rx="2" ry="2" />
+<text  x="13.00" y="383.5" >void BenchInsertTemplate&lt;BM_Insert_Best</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (213,346,201 samples, 5.66%)</title><rect x="1017.7" y="133" width="66.8" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1020.67" y="143.5" >std::__..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="181" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="191.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,467,439 samples, 0.52%)</title><rect x="968.9" y="69" width="6.1" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="971.92" y="79.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,209,942 samples, 0.51%)</title><rect x="1157.7" y="85" width="6.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1160.72" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="197" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="207.5" ></text>
+</g>
+<g >
+<title>operator new (77,372,091 samples, 2.05%)</title><rect x="810.9" y="101" width="24.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="813.87" y="111.5" >o..</text>
+</g>
+<g >
+<title>operator new (174,328,521 samples, 4.63%)</title><rect x="1029.9" y="117" width="54.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1032.89" y="127.5" >opera..</text>
+</g>
+<g >
+<title>_int_malloc (19,795,374 samples, 0.53%)</title><rect x="1029.9" y="101" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1032.89" y="111.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,752,128 samples, 0.52%)</title><rect x="1042.2" y="53" width="6.2" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1045.25" y="63.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,999,462,411 samples, 79.63%)</title><rect x="236.4" y="325" width="939.6" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="239.36" y="335.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>malloc (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="101" width="2.4" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1190.63" y="111.5" ></text>
+</g>
+<g >
+<title>_int_malloc (96,714,952 samples, 2.57%)</title><rect x="920.4" y="85" width="30.3" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="923.44" y="95.5" >_i..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="165" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="175.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::(anonymous namespace)::RunBenchmarks (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="453" width="1180.0" height="15.0" fill="rgb(214,43,10)" rx="2" ry="2" />
+<text  x="13.00" y="463.5" >benchmark::internal::(anonymous namespace)::RunBenchmarks</text>
+</g>
+<g >
+<title>malloc (38,745,944 samples, 1.03%)</title><rect x="1096.8" y="133" width="12.1" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1099.79" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,163,846,380 samples, 57.44%)</title><rect x="498.1" y="245" width="677.9" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="501.12" y="255.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>malloc (154,533,147 samples, 4.10%)</title><rect x="1036.1" y="101" width="48.4" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1039.09" y="111.5" >malloc</text>
+</g>
+<g >
+<title>_int_malloc (19,132,001 samples, 0.51%)</title><rect x="1127.2" y="101" width="6.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1130.16" y="111.5" ></text>
+</g>
+<g >
+<title>operator new (97,343,037 samples, 2.58%)</title><rect x="962.8" y="101" width="30.5" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="965.77" y="111.5" >op..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,527,326,228 samples, 93.64%)</title><rect x="71.0" y="357" width="1105.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="74.00" y="367.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>_int_malloc (19,603,371 samples, 0.52%)</title><rect x="1090.6" y="133" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1093.65" y="143.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::(anonymous namespace)::RunInThread (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="405" width="1180.0" height="15.0" fill="rgb(208,15,3)" rx="2" ry="2" />
+<text  x="13.00" y="415.5" >benchmark::internal::(anonymous namespace)::RunInThread</text>
+</g>
+<g >
+<title>operator new (136,036,850 samples, 3.61%)</title><rect x="847.3" y="85" width="42.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="850.29" y="95.5" >oper..</text>
+</g>
+<g >
+<title>_int_malloc (38,518,223 samples, 1.02%)</title><rect x="999.4" y="117" width="12.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1002.44" y="127.5" ></text>
+</g>
+<g >
+<title>malloc (116,341,966 samples, 3.09%)</title><rect x="853.5" y="69" width="36.4" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="856.46" y="79.5" >mal..</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (135,761,710 samples, 3.60%)</title><rect x="950.7" y="117" width="42.6" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="953.73" y="127.5" >std:..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="277" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="287.5" ></text>
+</g>
+<g >
+<title>malloc (97,343,037 samples, 2.58%)</title><rect x="962.8" y="85" width="30.5" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="965.77" y="95.5" >ma..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="261" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="271.5" ></text>
+</g>
+<g >
+<title>_int_malloc (19,773,210 samples, 0.52%)</title><rect x="1145.3" y="133" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1148.34" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (660,932,168 samples, 17.55%)</title><rect x="792.4" y="133" width="207.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="795.40" y="143.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>benchmark::RunSpecifiedBenchmarks (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="469" width="1180.0" height="15.0" fill="rgb(234,136,32)" rx="2" ry="2" />
+<text  x="13.00" y="479.5" >benchmark::RunSpecifiedBenchmarks</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (252,298,209 samples, 6.70%)</title><rect x="810.9" y="117" width="79.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="813.87" y="127.5" >AvlTreeMa..</text>
+</g>
+<g >
+<title>operator new (57,760,987 samples, 1.53%)</title><rect x="1115.1" y="133" width="18.1" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1118.06" y="143.5" ></text>
+</g>
+<g >
+<title>_int_malloc (58,221,314 samples, 1.55%)</title><rect x="975.0" y="69" width="18.3" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="978.02" y="79.5" ></text>
+</g>
+<g >
+<title>_int_malloc (77,488,022 samples, 2.06%)</title><rect x="865.6" y="53" width="24.3" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="868.63" y="63.5" >_..</text>
+</g>
+<g >
+<title>benchmark::RunSpecifiedBenchmarks (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="485" width="1180.0" height="15.0" fill="rgb(234,136,32)" rx="2" ry="2" />
+<text  x="13.00" y="495.5" >benchmark::RunSpecifiedBenchmarks</text>
+</g>
+<g >
+<title>[unknown] (38,422,245 samples, 1.02%)</title><rect x="877.9" y="37" width="12.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="880.87" y="47.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="149" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="159.5" ></text>
+</g>
+<g >
+<title>_int_malloc (57,597,997 samples, 1.53%)</title><rect x="817.1" y="69" width="18.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="820.07" y="79.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,733,598,049 samples, 46.02%)</title><rect x="632.9" y="197" width="543.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="635.90" y="207.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (174,926,118 samples, 4.64%)</title><rect x="835.1" y="101" width="54.8" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="838.11" y="111.5" >std::..</text>
+</g>
+<g >
+<title>memcpy@plt (19,488,672 samples, 0.52%)</title><rect x="1133.2" y="165" width="6.1" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
+<text  x="1136.16" y="175.5" ></text>
+</g>
+<g >
+<title>operator new (39,180,982 samples, 1.04%)</title><rect x="1139.3" y="165" width="12.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1142.26" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,263,951,829 samples, 33.55%)</title><rect x="737.2" y="165" width="396.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="740.21" y="175.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>__libc_start_main@@GLIBC_2.34 (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="533" width="1180.0" height="15.0" fill="rgb(229,113,27)" rx="2" ry="2" />
+<text  x="13.00" y="543.5" >__libc_start_main@@GLIBC_2.34</text>
+</g>
+<g >
+<title>__libc_start_call_main (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="517" width="1180.0" height="15.0" fill="rgb(210,26,6)" rx="2" ry="2" />
+<text  x="13.00" y="527.5" >__libc_start_call_main</text>
+</g>
+<g >
+<title>_int_malloc (19,149,810 samples, 0.51%)</title><rect x="1102.9" y="117" width="6.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1105.93" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,086,460,286 samples, 55.39%)</title><rect x="522.4" y="229" width="653.6" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="525.36" y="239.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>malloc (77,372,091 samples, 2.05%)</title><rect x="810.9" y="85" width="24.2" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="813.87" y="95.5" >m..</text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkRunner::DoOneRepetition (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="437" width="1180.0" height="15.0" fill="rgb(212,33,8)" rx="2" ry="2" />
+<text  x="13.00" y="447.5" >benchmark::internal::BenchmarkRunner::DoOneRepetition</text>
+</g>
+<g >
+<title>_int_malloc (19,531,029 samples, 0.52%)</title><rect x="1163.7" y="117" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1166.74" y="127.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (58,487,515 samples, 1.55%)</title><rect x="1151.5" y="165" width="18.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1154.54" y="175.5" ></text>
+</g>
+<g >
+<title>malloc (19,674,556 samples, 0.52%)</title><rect x="1011.5" y="117" width="6.2" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1014.50" y="127.5" ></text>
+</g>
+<g >
+<title>Warmup (44,812,702 samples, 1.19%)</title><rect x="1176.0" y="357" width="14.0" height="15.0" fill="rgb(205,0,0)" rx="2" ry="2" />
+<text  x="1178.96" y="367.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,467,439 samples, 0.52%)</title><rect x="968.9" y="37" width="6.1" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="971.92" y="47.5" ></text>
+</g>
+<g >
+<title>malloc (38,740,971 samples, 1.03%)</title><rect x="1157.7" y="133" width="12.2" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1160.72" y="143.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,209,942 samples, 0.51%)</title><rect x="1157.7" y="117" width="6.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1160.72" y="127.5" ></text>
+</g>
+<g >
+<title>_int_malloc (115,135,634 samples, 3.06%)</title><rect x="1048.4" y="85" width="36.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1051.43" y="95.5" >_in..</text>
+</g>
+<g >
+<title>_int_malloc (19,674,556 samples, 0.52%)</title><rect x="1011.5" y="101" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1014.50" y="111.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="133" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,732,510,251 samples, 72.54%)</title><rect x="320.0" y="309" width="856.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="322.98" y="319.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>operator new (58,192,779 samples, 1.54%)</title><rect x="999.4" y="133" width="18.3" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1002.44" y="143.5" ></text>
+</g>
+<g >
+<title>[unknown] (19,752,128 samples, 0.52%)</title><rect x="1042.2" y="85" width="6.2" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1045.25" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (44,812,702 samples, 1.19%)</title><rect x="1176.0" y="341" width="14.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1178.96" y="351.5" ></text>
+</g>
+<g >
+<title>_int_malloc (19,752,128 samples, 0.52%)</title><rect x="1042.2" y="69" width="6.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1045.25" y="79.5" ></text>
+</g>
+<g >
+<title>bench_insert (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="565" width="1180.0" height="15.0" fill="rgb(222,80,19)" rx="2" ry="2" />
+<text  x="13.00" y="575.5" >bench_insert</text>
+</g>
+<g >
+<title>main (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="501" width="1180.0" height="15.0" fill="rgb(243,179,42)" rx="2" ry="2" />
+<text  x="13.00" y="511.5" >main</text>
+</g>
+<g >
+<title>operator new (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="117" width="2.4" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1190.63" y="127.5" ></text>
+</g>
+<g >
+<title>operator new (38,740,971 samples, 1.03%)</title><rect x="1157.7" y="149" width="12.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1160.72" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="245" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="255.5" ></text>
+</g>
+<g >
+<title>operator new (77,970,937 samples, 2.07%)</title><rect x="1084.5" y="149" width="24.4" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1087.50" y="159.5" >o..</text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkRunner::DoNIterations (3,766,859,227 samples, 100.00%)</title><rect x="10.0" y="421" width="1180.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="13.00" y="431.5" >benchmark::internal::BenchmarkRunner::DoNIterations</text>
+</g>
+<g >
+<title>_int_malloc (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="85" width="2.4" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1190.63" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,012,094,926 samples, 26.87%)</title><rect x="767.5" y="149" width="317.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="770.45" y="159.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>[unknown] (38,593,973 samples, 1.02%)</title><rect x="981.2" y="53" width="12.1" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="984.17" y="63.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="325" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="335.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (19,484,740 samples, 0.52%)</title><rect x="1169.9" y="165" width="6.1" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="1172.86" y="175.5" ></text>
+</g>
+<g >
+<title>malloc (39,180,982 samples, 1.04%)</title><rect x="1139.3" y="149" width="12.2" height="15.0" fill="rgb(230,119,28)" rx="2" ry="2" />
+<text  x="1142.26" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,319,638,459 samples, 61.58%)</title><rect x="449.3" y="261" width="726.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="452.32" y="271.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (7,551,943 samples, 0.20%)</title><rect x="1187.6" y="309" width="2.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1190.63" y="319.5" ></text>
+</g>
+</g>
+</svg>
