@@ -101,25 +101,6 @@ static void BenchRemoveTemplate(benchmark::State& state,
 
 // ----------------------------- Конкретные сценарии ---------------------------
 
-// Best: строим возрастающей последовательностью (0..N-1),
-//       удаляем в обратном порядке (N-1..0).
-// Идея: часто удаляются «крайние» элементы, которые являются листьями,
-//       что минимизирует глубину перестроений.
-static void BM_Remove_Best(benchmark::State& state) {
-    BenchRemoveTemplate(
-        state,
-        /* build */ [](int N, uint32_t /*seed*/) {
-            return MakeAscendingOrder(N);
-        },
-        /* remove */ [](int N, uint32_t /*seed*/) {
-            std::vector<int> v = MakeAscendingOrder(N);
-            std::reverse(v.begin(), v.end());
-            return v;
-        },
-        "Best(build asc, remove desc)"
-    );
-}
-
 // Average: дерево построено сбалансированно, удаляем в случайном порядке.
 // Это даёт «среднюю» локальность по путям и типичное количество ребалансов.
 static void BM_Remove_Average(benchmark::State& state) {
@@ -134,25 +115,6 @@ static void BM_Remove_Average(benchmark::State& state) {
         "Average(build bal, remove rand)"
     );
 }
-
-// Worst: дерево построено сбалансированно, удаляем «медианами»
-// (той же последовательностью, которой дерево строили бы медианами).
-// Часто попадаем в корень/верхние уровни → больше перестроений и перемещений.
-static void BM_Remove_Worst(benchmark::State& state) {
-    BenchRemoveTemplate(
-        state,
-        /* build */ [](int N, uint32_t /*seed*/) {
-            return MakeBalancedOrder(N);
-        },
-        /* remove */ [](int N, uint32_t /*seed*/) {
-            return MakeBalancedOrder(N); // median-first удаление
-        },
-        "Worst(build bal, remove median-first)"
-    );
-}
-
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Remove_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<16);
 BENCHMARK(BM_Remove_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
-BENCHMARK(BM_Remove_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<16);
