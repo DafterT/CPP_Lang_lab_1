@@ -86,15 +86,6 @@ static void BenchFindTemplate(benchmark::State& state,
 
 // ----------------------------- Конкретные бенчи ------------------------------
 
-// Лучший случай: ищем существующие ключи по возрастанию (предсказуемость ветвлений + локальность)
-static void BM_Find_Best(benchmark::State& state) {
-    BenchFindTemplate(state,
-        [](int N, uint32_t /*seed*/) {
-            return MakeAscendingOrder(N); // существующие, 0..N-1
-        },
-        "best");
-}
-
 // Средний случай: ищем существующие ключи в случайном порядке (хуже локальность/предсказуемость)
 static void BM_Find_Average(benchmark::State& state) {
     BenchFindTemplate(state,
@@ -104,19 +95,6 @@ static void BM_Find_Average(benchmark::State& state) {
         "avg");
 }
 
-// Худший случай: ищем отсутствующие ключи (все мимо дерева), в случайном порядке
-static void BM_Find_Worst(benchmark::State& state) {
-    BenchFindTemplate(state,
-        [](int N, uint32_t seed) {
-            auto v = MakeRandomOrder(N, seed);
-            for (int& x : v) x += N; // сдвигаем за пределы, чтобы точно не существовали
-            return v;
-        },
-        "worst_absent");
-}
-
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Find_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<16);
 BENCHMARK(BM_Find_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
-BENCHMARK(BM_Find_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<16);
