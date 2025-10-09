@@ -189,7 +189,7 @@ def plot_distribution(
     ys = np.linspace(1.0 / n, 1.0, n)
     ax_cdf.plot(samples_sorted, ys, color="#d62728")
     ax_cdf.set_ylabel("CDF")
-    ax_cdf.set_xlabel("Latency (ns)")
+    ax_cdf.set_xlabel("Latency (tick)")
     ax_cdf.set_ylim(0.0, 1.0)
     ax_cdf.grid(True, linestyle=":", linewidth=0.5)
 
@@ -224,7 +224,7 @@ def _plot_metric_curve(
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(sizes_list, values_list, marker="o", label=label)
     ax.set_xlabel("Problem size N")
-    ax.set_ylabel("Latency per operation (ns)")
+    ax.set_ylabel("Latency per operation (tick)")
     ax.set_xscale("log", base=2)
     ax.grid(True, linestyle=":", linewidth=0.5)
     ax.legend()
@@ -253,7 +253,7 @@ def _plot_line_chart(
     for label, values in series.items():
         ax.plot(size_list, list(values), marker="o", label=label)
     ax.set_xlabel("Problem size N")
-    ax.set_ylabel("Latency per operation (ns)")
+    ax.set_ylabel("Latency per operation (tick)")
     ax.set_xscale("log", base=2)
     ax.grid(True, linestyle=":", linewidth=0.5)
     ax.legend()

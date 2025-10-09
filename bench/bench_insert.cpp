@@ -12,7 +12,6 @@ template <typename KeySeqMaker>
 static void BenchInsertTemplate(benchmark::State& state,
                                 KeySeqMaker&& make_keys,
                                 const char* tag) {
-    state.PauseTiming();
     InitLatCfgOnce();
 
     const int N = static_cast<int>(state.range(0));
@@ -56,7 +55,6 @@ static void BenchInsertTemplate(benchmark::State& state,
     state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
     state.SetBytesProcessed(static_cast<int64_t>(N) * (sizeof(int) + payload.size()) * state.iterations());
 
-    state.SetComplexityN(N);
     DumpLatenciesCsv(tag, N, lat);
 
     state.SetLabel(std::string("N=") + std::to_string(N));
@@ -84,6 +82,6 @@ static void BM_Insert_Worst(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Insert_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<16)->Complexity();
-BENCHMARK(BM_Insert_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16)->Complexity();
-BENCHMARK(BM_Insert_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<16)->Complexity();
+BENCHMARK(BM_Insert_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<16);
+BENCHMARK(BM_Insert_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
+BENCHMARK(BM_Insert_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<16);

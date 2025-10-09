@@ -12,7 +12,6 @@ template <typename QueryMaker>
 static void BenchFindTemplate(benchmark::State& state,
                               QueryMaker&& make_queries,
                               const char* tag) {
-    state.PauseTiming();
     InitLatCfgOnce();
 
     const int N = static_cast<int>(state.range(0));
@@ -67,7 +66,6 @@ static void BenchFindTemplate(benchmark::State& state,
     state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
     state.SetBytesProcessed(static_cast<int64_t>(N) * sizeof(int) * state.iterations());
 
-    state.SetComplexityN(N);
 
     DumpLatenciesCsv(tag, N, lat);
 
@@ -85,4 +83,4 @@ static void BM_Find_Average(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Find_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16)->Complexity();
+BENCHMARK(BM_Find_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);

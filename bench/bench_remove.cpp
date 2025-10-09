@@ -14,7 +14,6 @@ static void BenchRemoveTemplate(benchmark::State& state,
                                 BuildOrderMaker&& build_order,
                                 RemoveOrderMaker&& remove_order,
                                 const char* label) {
-    state.PauseTiming();
     InitLatCfgOnce();
 
     const int N = static_cast<int>(state.range(0));
@@ -35,6 +34,7 @@ static void BenchRemoveTemplate(benchmark::State& state,
     std::string payload(payload_len, 'x');
 
     for (auto _ : state) {
+        state.PauseTiming();    
         AvlTreeMap dict;
         for (int k : build) {
             dict.insert(k, payload);
@@ -66,7 +66,6 @@ static void BenchRemoveTemplate(benchmark::State& state,
     state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
     state.SetBytesProcessed(static_cast<int64_t>(N) * sizeof(int) * state.iterations());
 
-    state.SetComplexityN(N);
     DumpLatenciesCsv(label, N, lat);
 
     state.SetLabel(std::string(label) + " N=" + std::to_string(N));
@@ -89,4 +88,4 @@ static void BM_Remove_Average(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Remove_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16)->Complexity();
+BENCHMARK(BM_Remove_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
