@@ -1,0 +1,2538 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" width="1200" height="726" onload="init(evt)" viewBox="0 0 1200 726" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<!-- Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples. -->
+<!-- NOTES:  -->
+<defs>
+	<linearGradient id="background" y1="0" y2="1" x1="0" x2="0" >
+		<stop stop-color="#eeeeee" offset="5%" />
+		<stop stop-color="#eeeeb0" offset="95%" />
+	</linearGradient>
+</defs>
+<style type="text/css">
+	text { font-family:Verdana; font-size:12px; fill:rgb(0,0,0); }
+	#search, #ignorecase { opacity:0.1; cursor:pointer; }
+	#search:hover, #search.show, #ignorecase:hover, #ignorecase.show { opacity:1; }
+	#subtitle { text-anchor:middle; font-color:rgb(160,160,160); }
+	#title { text-anchor:middle; font-size:17px}
+	#unzoom { cursor:pointer; }
+	#frames > *:hover { stroke:black; stroke-width:0.5; cursor:pointer; }
+	.hide { display:none; }
+	.parent { opacity:0.5; }
+</style>
+<script type="text/ecmascript">
+<![CDATA[
+	"use strict";
+	var details, searchbtn, unzoombtn, matchedtxt, svg, searching, currentSearchTerm, ignorecase, ignorecaseBtn;
+	function init(evt) {
+		details = document.getElementById("details").firstChild;
+		searchbtn = document.getElementById("search");
+		ignorecaseBtn = document.getElementById("ignorecase");
+		unzoombtn = document.getElementById("unzoom");
+		matchedtxt = document.getElementById("matched");
+		svg = document.getElementsByTagName("svg")[0];
+		searching = 0;
+		currentSearchTerm = null;
+
+		// use GET parameters to restore a flamegraphs state.
+		var params = get_params();
+		if (params.x && params.y)
+			zoom(find_group(document.querySelector('[x="' + params.x + '"][y="' + params.y + '"]')));
+                if (params.s) search(params.s);
+	}
+
+	// event listeners
+	window.addEventListener("click", function(e) {
+		var target = find_group(e.target);
+		if (target) {
+			if (target.nodeName == "a") {
+				if (e.ctrlKey === false) return;
+				e.preventDefault();
+			}
+			if (target.classList.contains("parent")) unzoom(true);
+			zoom(target);
+			if (!document.querySelector('.parent')) {
+				// we have basically done a clearzoom so clear the url
+				var params = get_params();
+				if (params.x) delete params.x;
+				if (params.y) delete params.y;
+				history.replaceState(null, null, parse_params(params));
+				unzoombtn.classList.add("hide");
+				return;
+			}
+
+			// set parameters for zoom state
+			var el = target.querySelector("rect");
+			if (el && el.attributes && el.attributes.y && el.attributes._orig_x) {
+				var params = get_params()
+				params.x = el.attributes._orig_x.value;
+				params.y = el.attributes.y.value;
+				history.replaceState(null, null, parse_params(params));
+			}
+		}
+		else if (e.target.id == "unzoom") clearzoom();
+		else if (e.target.id == "search") search_prompt();
+		else if (e.target.id == "ignorecase") toggle_ignorecase();
+	}, false)
+
+	// mouse-over for info
+	// show
+	window.addEventListener("mouseover", function(e) {
+		var target = find_group(e.target);
+		if (target) details.nodeValue = "Function: " + g_to_text(target);
+	}, false)
+
+	// clear
+	window.addEventListener("mouseout", function(e) {
+		var target = find_group(e.target);
+		if (target) details.nodeValue = ' ';
+	}, false)
+
+	// ctrl-F for search
+	// ctrl-I to toggle case-sensitive search
+	window.addEventListener("keydown",function (e) {
+		if (e.keyCode === 114 || (e.ctrlKey && e.keyCode === 70)) {
+			e.preventDefault();
+			search_prompt();
+		}
+		else if (e.ctrlKey && e.keyCode === 73) {
+			e.preventDefault();
+			toggle_ignorecase();
+		}
+	}, false)
+
+	// functions
+	function get_params() {
+		var params = {};
+		var paramsarr = window.location.search.substr(1).split('&');
+		for (var i = 0; i < paramsarr.length; ++i) {
+			var tmp = paramsarr[i].split("=");
+			if (!tmp[0] || !tmp[1]) continue;
+			params[tmp[0]]  = decodeURIComponent(tmp[1]);
+		}
+		return params;
+	}
+	function parse_params(params) {
+		var uri = "?";
+		for (var key in params) {
+			uri += key + '=' + encodeURIComponent(params[key]) + '&';
+		}
+		if (uri.slice(-1) == "&")
+			uri = uri.substring(0, uri.length - 1);
+		if (uri == '?')
+			uri = window.location.href.split('?')[0];
+		return uri;
+	}
+	function find_child(node, selector) {
+		var children = node.querySelectorAll(selector);
+		if (children.length) return children[0];
+	}
+	function find_group(node) {
+		var parent = node.parentElement;
+		if (!parent) return;
+		if (parent.id == "frames") return node;
+		return find_group(parent);
+	}
+	function orig_save(e, attr, val) {
+		if (e.attributes["_orig_" + attr] != undefined) return;
+		if (e.attributes[attr] == undefined) return;
+		if (val == undefined) val = e.attributes[attr].value;
+		e.setAttribute("_orig_" + attr, val);
+	}
+	function orig_load(e, attr) {
+		if (e.attributes["_orig_"+attr] == undefined) return;
+		e.attributes[attr].value = e.attributes["_orig_" + attr].value;
+		e.removeAttribute("_orig_"+attr);
+	}
+	function g_to_text(e) {
+		var text = find_child(e, "title").firstChild.nodeValue;
+		return (text)
+	}
+	function g_to_func(e) {
+		var func = g_to_text(e);
+		// if there's any manipulation we want to do to the function
+		// name before it's searched, do it here before returning.
+		return (func);
+	}
+	function update_text(e) {
+		var r = find_child(e, "rect");
+		var t = find_child(e, "text");
+		var w = parseFloat(r.attributes.width.value) -3;
+		var txt = find_child(e, "title").textContent.replace(/\([^(]*\)$/,"");
+		t.attributes.x.value = parseFloat(r.attributes.x.value) + 3;
+
+		// Smaller than this size won't fit anything
+		if (w < 2 * 12 * 0.59) {
+			t.textContent = "";
+			return;
+		}
+
+		t.textContent = txt;
+		var sl = t.getSubStringLength(0, txt.length);
+		// check if only whitespace or if we can fit the entire string into width w
+		if (/^ *$/.test(txt) || sl < w)
+			return;
+
+		// this isn't perfect, but gives a good starting point
+		// and avoids calling getSubStringLength too often
+		var start = Math.floor((w/sl) * txt.length);
+		for (var x = start; x > 0; x = x-2) {
+			if (t.getSubStringLength(0, x + 2) <= w) {
+				t.textContent = txt.substring(0, x) + "..";
+				return;
+			}
+		}
+		t.textContent = "";
+	}
+
+	// zoom
+	function zoom_reset(e) {
+		if (e.attributes != undefined) {
+			orig_load(e, "x");
+			orig_load(e, "width");
+		}
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_reset(c[i]);
+		}
+	}
+	function zoom_child(e, x, ratio) {
+		if (e.attributes != undefined) {
+			if (e.attributes.x != undefined) {
+				orig_save(e, "x");
+				e.attributes.x.value = (parseFloat(e.attributes.x.value) - x - 10) * ratio + 10;
+				if (e.tagName == "text")
+					e.attributes.x.value = find_child(e.parentNode, "rect[x]").attributes.x.value + 3;
+			}
+			if (e.attributes.width != undefined) {
+				orig_save(e, "width");
+				e.attributes.width.value = parseFloat(e.attributes.width.value) * ratio;
+			}
+		}
+
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_child(c[i], x - 10, ratio);
+		}
+	}
+	function zoom_parent(e) {
+		if (e.attributes) {
+			if (e.attributes.x != undefined) {
+				orig_save(e, "x");
+				e.attributes.x.value = 10;
+			}
+			if (e.attributes.width != undefined) {
+				orig_save(e, "width");
+				e.attributes.width.value = parseInt(svg.width.baseVal.value) - (10 * 2);
+			}
+		}
+		if (e.childNodes == undefined) return;
+		for (var i = 0, c = e.childNodes; i < c.length; i++) {
+			zoom_parent(c[i]);
+		}
+	}
+	function zoom(node) {
+		var attr = find_child(node, "rect").attributes;
+		var width = parseFloat(attr.width.value);
+		var xmin = parseFloat(attr.x.value);
+		var xmax = parseFloat(xmin + width);
+		var ymin = parseFloat(attr.y.value);
+		var ratio = (svg.width.baseVal.value - 2 * 10) / width;
+
+		// XXX: Workaround for JavaScript float issues (fix me)
+		var fudge = 0.0001;
+
+		unzoombtn.classList.remove("hide");
+
+		var el = document.getElementById("frames").children;
+		for (var i = 0; i < el.length; i++) {
+			var e = el[i];
+			var a = find_child(e, "rect").attributes;
+			var ex = parseFloat(a.x.value);
+			var ew = parseFloat(a.width.value);
+			var upstack;
+			// Is it an ancestor
+			if (0 == 0) {
+				upstack = parseFloat(a.y.value) > ymin;
+			} else {
+				upstack = parseFloat(a.y.value) < ymin;
+			}
+			if (upstack) {
+				// Direct ancestor
+				if (ex <= xmin && (ex+ew+fudge) >= xmax) {
+					e.classList.add("parent");
+					zoom_parent(e);
+					update_text(e);
+				}
+				// not in current path
+				else
+					e.classList.add("hide");
+			}
+			// Children maybe
+			else {
+				// no common path
+				if (ex < xmin || ex + fudge >= xmax) {
+					e.classList.add("hide");
+				}
+				else {
+					zoom_child(e, xmin, ratio);
+					update_text(e);
+				}
+			}
+		}
+		search();
+	}
+	function unzoom(dont_update_text) {
+		unzoombtn.classList.add("hide");
+		var el = document.getElementById("frames").children;
+		for(var i = 0; i < el.length; i++) {
+			el[i].classList.remove("parent");
+			el[i].classList.remove("hide");
+			zoom_reset(el[i]);
+			if(!dont_update_text) update_text(el[i]);
+		}
+		search();
+	}
+	function clearzoom() {
+		unzoom();
+
+		// remove zoom state
+		var params = get_params();
+		if (params.x) delete params.x;
+		if (params.y) delete params.y;
+		history.replaceState(null, null, parse_params(params));
+	}
+
+	// search
+	function toggle_ignorecase() {
+		ignorecase = !ignorecase;
+		if (ignorecase) {
+			ignorecaseBtn.classList.add("show");
+		} else {
+			ignorecaseBtn.classList.remove("show");
+		}
+		reset_search();
+		search();
+	}
+	function reset_search() {
+		var el = document.querySelectorAll("#frames rect");
+		for (var i = 0; i < el.length; i++) {
+			orig_load(el[i], "fill")
+		}
+		var params = get_params();
+		delete params.s;
+		history.replaceState(null, null, parse_params(params));
+	}
+	function search_prompt() {
+		if (!searching) {
+			var term = prompt("Enter a search term (regexp " +
+			    "allowed, eg: ^ext4_)"
+			    + (ignorecase ? ", ignoring case" : "")
+			    + "\nPress Ctrl-i to toggle case sensitivity", "");
+			if (term != null) search(term);
+		} else {
+			reset_search();
+			searching = 0;
+			currentSearchTerm = null;
+			searchbtn.classList.remove("show");
+			searchbtn.firstChild.nodeValue = "Search"
+			matchedtxt.classList.add("hide");
+			matchedtxt.firstChild.nodeValue = ""
+		}
+	}
+	function search(term) {
+		if (term) currentSearchTerm = term;
+		if (currentSearchTerm === null) return;
+
+		var re = new RegExp(currentSearchTerm, ignorecase ? 'i' : '');
+		var el = document.getElementById("frames").children;
+		var matches = new Object();
+		var maxwidth = 0;
+		for (var i = 0; i < el.length; i++) {
+			var e = el[i];
+			var func = g_to_func(e);
+			var rect = find_child(e, "rect");
+			if (func == null || rect == null)
+				continue;
+
+			// Save max width. Only works as we have a root frame
+			var w = parseFloat(rect.attributes.width.value);
+			if (w > maxwidth)
+				maxwidth = w;
+
+			if (func.match(re)) {
+				// highlight
+				var x = parseFloat(rect.attributes.x.value);
+				orig_save(rect, "fill");
+				rect.attributes.fill.value = "rgb(230,0,230)";
+
+				// remember matches
+				if (matches[x] == undefined) {
+					matches[x] = w;
+				} else {
+					if (w > matches[x]) {
+						// overwrite with parent
+						matches[x] = w;
+					}
+				}
+				searching = 1;
+			}
+		}
+		if (!searching)
+			return;
+		var params = get_params();
+		params.s = currentSearchTerm;
+		history.replaceState(null, null, parse_params(params));
+
+		searchbtn.classList.add("show");
+		searchbtn.firstChild.nodeValue = "Reset Search";
+
+		// calculate percent matched, excluding vertical overlap
+		var count = 0;
+		var lastx = -1;
+		var lastw = 0;
+		var keys = Array();
+		for (k in matches) {
+			if (matches.hasOwnProperty(k))
+				keys.push(k);
+		}
+		// sort the matched frames by their x location
+		// ascending, then width descending
+		keys.sort(function(a, b){
+			return a - b;
+		});
+		// Step through frames saving only the biggest bottom-up frames
+		// thanks to the sort order. This relies on the tree property
+		// where children are always smaller than their parents.
+		var fudge = 0.0001;	// JavaScript floating point
+		for (var k in keys) {
+			var x = parseFloat(keys[k]);
+			var w = matches[keys[k]];
+			if (x >= lastx + lastw - fudge) {
+				count += w;
+				lastx = x;
+				lastw = w;
+			}
+		}
+		// display matched percent
+		matchedtxt.classList.remove("hide");
+		var pct = 100 * count / maxwidth;
+		if (pct != 100) pct = pct.toFixed(1)
+		matchedtxt.firstChild.nodeValue = "Matched: " + pct + "%";
+	}
+]]>
+</script>
+<rect x="0.0" y="0" width="1200.0" height="726.0" fill="url(#background)"  />
+<text id="title" x="600.00" y="24" >BM_Insert_Best/262144</text>
+<text id="details" x="10.00" y="709" > </text>
+<text id="unzoom" x="10.00" y="24" class="hide">Reset Zoom</text>
+<text id="search" x="1090.00" y="24" >Search</text>
+<text id="ignorecase" x="1174.00" y="24" >ic</text>
+<text id="matched" x="1090.00" y="709" > </text>
+<g id="frames">
+<g >
+<title>AvlTreeMap::node::node (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="373" width="0.5" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1187.33" y="383.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (349,693,630 samples, 7.55%)</title><rect x="68.7" y="437" width="89.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="71.72" y="447.5" >AvlTreeMap..</text>
+</g>
+<g >
+<title>malloc@plt (4,249,336 samples, 0.09%)</title><rect x="1089.6" y="149" width="1.1" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1092.62" y="159.5" ></text>
+</g>
+<g >
+<title>all (4,633,626,433 samples, 100%)</title><rect x="10.0" y="677" width="1180.0" height="15.0" fill="rgb(213,39,9)" rx="2" ry="2" />
+<text  x="13.00" y="687.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (66,109,189 samples, 1.43%)</title><rect x="504.9" y="437" width="16.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="507.88" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (20,297,439 samples, 0.44%)</title><rect x="30.7" y="469" width="5.2" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="33.73" y="479.5" ></text>
+</g>
+<g >
+<title>[unknown] (1,971,053 samples, 0.04%)</title><rect x="1170.5" y="165" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1173.55" y="175.5" ></text>
+</g>
+<g >
+<title>sysmalloc (1,989,736 samples, 0.04%)</title><rect x="1178.1" y="197" width="0.5" height="15.0" fill="rgb(213,38,9)" rx="2" ry="2" />
+<text  x="1181.14" y="207.5" ></text>
+</g>
+<g >
+<title>Warmup (529,413,482 samples, 11.43%)</title><rect x="23.0" y="533" width="134.8" height="15.0" fill="rgb(205,0,0)" rx="2" ry="2" />
+<text  x="25.96" y="543.5" >Warmup</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (22,143,847 samples, 0.48%)</title><rect x="793.6" y="277" width="5.7" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="796.61" y="287.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (8,042,461 samples, 0.17%)</title><rect x="959.0" y="133" width="2.1" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="962.02" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (128,242,574 samples, 2.77%)</title><rect x="124.3" y="277" width="32.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="127.32" y="287.5" >Av..</text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (223,672,248 samples, 4.83%)</title><rect x="970.3" y="213" width="56.9" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="973.28" y="223.5" >AvlTre..</text>
+</g>
+<g >
+<title>AvlTreeMap::height (7,964,613 samples, 0.17%)</title><rect x="771.2" y="277" width="2.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="774.18" y="287.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (3,955,454 samples, 0.09%)</title><rect x="20.8" y="645" width="1.0" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="23.76" y="655.5" ></text>
+</g>
+<g >
+<title>resolve_map (934,732 samples, 0.02%)</title><rect x="22.5" y="517" width="0.2" height="15.0" fill="rgb(234,135,32)" rx="2" ry="2" />
+<text  x="25.46" y="527.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (26,070,991 samples, 0.56%)</title><rect x="648.6" y="373" width="6.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="651.55" y="383.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (176,745,411 samples, 3.81%)</title><rect x="112.0" y="309" width="45.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="114.97" y="319.5" >AvlT..</text>
+</g>
+<g >
+<title>_int_malloc (24,196,347 samples, 0.52%)</title><rect x="963.1" y="165" width="6.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="966.09" y="175.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="453" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="463.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="405" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="415.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (1,942,551 samples, 0.04%)</title><rect x="156.5" y="261" width="0.5" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="159.48" y="271.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (2,151,909 samples, 0.05%)</title><rect x="142.7" y="181" width="0.5" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="145.70" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (2,143,604 samples, 0.05%)</title><rect x="140.0" y="213" width="0.5" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="142.96" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,768,961,748 samples, 81.34%)</title><rect x="225.6" y="517" width="959.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="228.56" y="527.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (18,166,287 samples, 0.39%)</title><rect x="700.2" y="325" width="4.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="703.19" y="335.5" ></text>
+</g>
+<g >
+<title>_int_malloc (13,789,471 samples, 0.30%)</title><rect x="1156.6" y="165" width="3.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1159.58" y="175.5" ></text>
+</g>
+<g >
+<title>_int_malloc (3,958,817 samples, 0.09%)</title><rect x="1125.4" y="133" width="1.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1128.38" y="143.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="293" width="0.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1187.33" y="303.5" ></text>
+</g>
+<g >
+<title>_int_malloc (4,058,691 samples, 0.09%)</title><rect x="1175.1" y="181" width="1.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1178.09" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (5,994,358 samples, 0.13%)</title><rect x="740.5" y="309" width="1.6" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="743.52" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (2,001,298 samples, 0.04%)</title><rect x="868.2" y="245" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="871.17" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (2,012,799 samples, 0.04%)</title><rect x="684.3" y="341" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="687.31" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (17,861,448 samples, 0.39%)</title><rect x="507.9" y="421" width="4.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="510.95" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,499,321,182 samples, 75.52%)</title><rect x="294.2" y="501" width="891.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="297.22" y="511.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>operator new (8,021,801 samples, 0.17%)</title><rect x="1179.2" y="293" width="2.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1182.16" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (74,198,593 samples, 1.60%)</title><rect x="793.1" y="293" width="18.9" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="796.12" y="303.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (4,086,204 samples, 0.09%)</title><rect x="152.4" y="197" width="1.0" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="155.37" y="207.5" ></text>
+</g>
+<g >
+<title>_int_malloc (6,115,998 samples, 0.13%)</title><rect x="154.9" y="213" width="1.6" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="157.93" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (825,286,460 samples, 17.81%)</title><rect x="903.5" y="245" width="210.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="906.52" y="255.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,150,548 samples, 0.05%)</title><rect x="114.7" y="277" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="117.65" y="287.5" ></text>
+</g>
+<g >
+<title>_dl_relocate_object (934,732 samples, 0.02%)</title><rect x="22.5" y="565" width="0.2" height="15.0" fill="rgb(231,120,28)" rx="2" ry="2" />
+<text  x="25.46" y="575.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (113,072,031 samples, 2.44%)</title><rect x="932.3" y="165" width="28.8" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="935.27" y="175.5" >st..</text>
+</g>
+<g >
+<title>[unknown] (1,989,736 samples, 0.04%)</title><rect x="1178.1" y="181" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1181.14" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,001,298 samples, 0.04%)</title><rect x="868.2" y="229" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="871.17" y="239.5" ></text>
+</g>
+<g >
+<title>std::vector&lt;int, std::allocator&lt;int&gt; &gt;::push_back (1,047,709 samples, 0.02%)</title><rect x="1186.4" y="213" width="0.3" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1189.40" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (6,316,177 samples, 0.14%)</title><rect x="110.4" y="309" width="1.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="113.36" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,003,705 samples, 0.09%)</title><rect x="898.4" y="213" width="1.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="901.36" y="223.5" ></text>
+</g>
+<g >
+<title>checked_request2size (1,990,587 samples, 0.04%)</title><rect x="1160.1" y="165" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1163.09" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,192,030 samples, 0.09%)</title><rect x="126.5" y="245" width="1.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="129.46" y="255.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="373" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="383.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (8,126,498 samples, 0.18%)</title><rect x="901.4" y="197" width="2.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="904.45" y="207.5" ></text>
+</g>
+<g >
+<title>alloc_perturb (2,018,143 samples, 0.04%)</title><rect x="957.0" y="85" width="0.5" height="15.0" fill="rgb(234,134,32)" rx="2" ry="2" />
+<text  x="959.96" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (4,037,095 samples, 0.09%)</title><rect x="773.2" y="293" width="1.0" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="776.21" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (4,003,705 samples, 0.09%)</title><rect x="898.4" y="229" width="1.0" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="901.36" y="239.5" ></text>
+</g>
+<g >
+<title>operator new (1,917,142 samples, 0.04%)</title><rect x="157.3" y="309" width="0.5" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="160.29" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (14,942,216 samples, 0.32%)</title><rect x="74.1" y="389" width="3.8" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="77.09" y="399.5" ></text>
+</g>
+<g >
+<title>malloc@plt (2,146,270 samples, 0.05%)</title><rect x="1183.3" y="293" width="0.5" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1186.26" y="303.5" ></text>
+</g>
+<g >
+<title>[unknown] (10,042,604 samples, 0.22%)</title><rect x="1085.5" y="117" width="2.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1088.52" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (6,386,128 samples, 0.14%)</title><rect x="115.2" y="277" width="1.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="118.20" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (478,584,054 samples, 10.33%)</title><rect x="35.9" y="485" width="121.9" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="38.90" y="495.5" >AvlTreeMap::ins..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,282,455,477 samples, 49.26%)</title><rect x="604.1" y="405" width="581.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="607.11" y="415.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (103,209,337 samples, 2.23%)</title><rect x="1114.2" y="229" width="26.3" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1117.19" y="239.5" >s..</text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (6,114,247 samples, 0.13%)</title><rect x="147.6" y="213" width="1.6" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="150.60" y="223.5" ></text>
+</g>
+<g >
+<title>_int_malloc (2,020,943 samples, 0.04%)</title><rect x="958.5" y="117" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="961.50" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (516,890,113 samples, 11.16%)</title><rect x="26.1" y="501" width="131.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="29.15" y="511.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::rotateRight (12,187,172 samples, 0.26%)</title><rect x="868.7" y="245" width="3.1" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="871.68" y="255.5" ></text>
+</g>
+<g >
+<title>malloc@plt (10,142,876 samples, 0.22%)</title><rect x="1049.3" y="197" width="2.6" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1052.33" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (9,999,159 samples, 0.22%)</title><rect x="519.2" y="405" width="2.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="522.17" y="415.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (17,642,970 samples, 0.38%)</title><rect x="1166.6" y="261" width="4.4" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1169.56" y="271.5" ></text>
+</g>
+<g >
+<title>malloc@plt (2,002,534 samples, 0.04%)</title><rect x="1139.5" y="165" width="0.5" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1142.46" y="175.5" ></text>
+</g>
+<g >
+<title>checked_request2size (2,012,908 samples, 0.04%)</title><rect x="1149.1" y="197" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1152.06" y="207.5" ></text>
+</g>
+<g >
+<title>[unknown] (2,023,308 samples, 0.04%)</title><rect x="21.8" y="613" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="24.77" y="623.5" ></text>
+</g>
+<g >
+<title>BM_Insert_Best (529,413,482 samples, 11.43%)</title><rect x="23.0" y="549" width="134.8" height="15.0" fill="rgb(228,106,25)" rx="2" ry="2" />
+<text  x="25.96" y="559.5" >BM_Insert_Best</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (12,611,903 samples, 0.27%)</title><rect x="104.6" y="325" width="3.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="107.61" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (7,963,055 samples, 0.17%)</title><rect x="738.5" y="293" width="2.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="741.50" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (2,151,909 samples, 0.05%)</title><rect x="142.7" y="197" width="0.5" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="145.70" y="207.5" ></text>
+</g>
+<g >
+<title>operator new (3,939,145 samples, 0.09%)</title><rect x="1181.8" y="245" width="1.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1184.75" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (109,546,729 samples, 2.36%)</title><rect x="128.6" y="261" width="27.9" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="131.59" y="271.5" >A..</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (18,923,474 samples, 0.41%)</title><rect x="51.0" y="453" width="4.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="53.95" y="463.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (18,222,903 samples, 0.39%)</title><rect x="916.9" y="229" width="4.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="919.88" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (14,246,509 samples, 0.31%)</title><rect x="917.4" y="213" width="3.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="920.39" y="223.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (6,188,027 samples, 0.13%)</title><rect x="1090.7" y="165" width="1.6" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="1093.70" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (1,967,291 samples, 0.04%)</title><rect x="709.5" y="309" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="712.46" y="319.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_set_length (1,991,607 samples, 0.04%)</title><rect x="1052.4" y="197" width="0.5" height="15.0" fill="rgb(249,204,48)" rx="2" ry="2" />
+<text  x="1055.43" y="207.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (17,642,970 samples, 0.38%)</title><rect x="1166.6" y="245" width="4.4" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1169.56" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,174,888 samples, 0.09%)</title><rect x="127.5" y="229" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="130.52" y="239.5" ></text>
+</g>
+<g >
+<title>_int_malloc (17,851,335 samples, 0.39%)</title><rect x="1145.0" y="213" width="4.6" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1148.03" y="223.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (1,996,534 samples, 0.04%)</title><rect x="1181.8" y="229" width="0.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1184.75" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (39,370,866 samples, 0.85%)</title><rect x="1150.6" y="261" width="10.0" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1153.57" y="271.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (14,006,048 samples, 0.30%)</title><rect x="1061.1" y="165" width="3.6" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1064.12" y="175.5" ></text>
+</g>
+<g >
+<title>__GI___sbrk (2,050,915 samples, 0.04%)</title><rect x="1088.6" y="85" width="0.5" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="1091.59" y="95.5" ></text>
+</g>
+<g >
+<title>operator new (12,615,821 samples, 0.27%)</title><rect x="149.2" y="213" width="3.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="152.16" y="223.5" ></text>
+</g>
+<g >
+<title>[unknown] (4,281,965 samples, 0.09%)</title><rect x="146.5" y="149" width="1.1" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="149.51" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,141,061 samples, 0.05%)</title><rect x="61.2" y="421" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="64.17" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (7,989,931 samples, 0.17%)</title><rect x="836.6" y="245" width="2.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="839.59" y="255.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (1,986,677 samples, 0.04%)</title><rect x="1140.0" y="181" width="0.5" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="1142.97" y="191.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="357" width="0.5" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1187.33" y="367.5" ></text>
+</g>
+<g >
+<title>[unknown] (4,058,691 samples, 0.09%)</title><rect x="1175.1" y="197" width="1.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1178.09" y="207.5" ></text>
+</g>
+<g >
+<title>checked_request2size (5,922,308 samples, 0.13%)</title><rect x="1017.5" y="101" width="1.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1020.54" y="111.5" ></text>
+</g>
+<g >
+<title>_int_malloc (6,311,015 samples, 0.14%)</title><rect x="150.2" y="181" width="1.6" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="153.24" y="191.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (6,088,894 samples, 0.13%)</title><rect x="936.4" y="133" width="1.5" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="939.38" y="143.5" ></text>
+</g>
+<g >
+<title>_dl_new_hash (467,366 samples, 0.01%)</title><rect x="22.5" y="485" width="0.1" height="15.0" fill="rgb(233,132,31)" rx="2" ry="2" />
+<text  x="25.46" y="495.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (42,185,305 samples, 0.91%)</title><rect x="37.0" y="469" width="10.7" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="39.96" y="479.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (113,072,031 samples, 2.44%)</title><rect x="932.3" y="181" width="28.8" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="935.27" y="191.5" >st..</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (46,136,636 samples, 1.00%)</title><rect x="886.6" y="229" width="11.8" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="889.61" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (30,325,119 samples, 0.65%)</title><rect x="670.5" y="341" width="7.7" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="673.47" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (20,071,230 samples, 0.43%)</title><rect x="1174.1" y="293" width="5.1" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1177.05" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (17,078,934 samples, 0.37%)</title><rect x="73.5" y="405" width="4.4" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="76.54" y="415.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (30,071,266 samples, 0.65%)</title><rect x="342.4" y="453" width="7.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="345.35" y="463.5" ></text>
+</g>
+<g >
+<title>_int_malloc (5,894,336 samples, 0.13%)</title><rect x="1172.6" y="245" width="1.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1175.55" y="255.5" ></text>
+</g>
+<g >
+<title>sysmalloc (2,025,474 samples, 0.04%)</title><rect x="1048.8" y="165" width="0.5" height="15.0" fill="rgb(213,38,9)" rx="2" ry="2" />
+<text  x="1051.81" y="175.5" ></text>
+</g>
+<g >
+<title>checked_request2size (3,930,339 samples, 0.08%)</title><rect x="1164.5" y="229" width="1.0" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1167.54" y="239.5" ></text>
+</g>
+<g >
+<title>std::vector&lt;int, std::allocator&lt;int&gt; &gt;::push_back (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="245" width="0.5" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1188.36" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateRight (2,033,242 samples, 0.04%)</title><rect x="840.1" y="261" width="0.6" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="843.14" y="271.5" ></text>
+</g>
+<g >
+<title>operator new (4,100,441 samples, 0.09%)</title><rect x="1182.8" y="309" width="1.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1185.76" y="319.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (1,047,709 samples, 0.02%)</title><rect x="1186.4" y="245" width="0.3" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1189.40" y="255.5" ></text>
+</g>
+<g >
+<title>sysmalloc (2,082,971 samples, 0.04%)</title><rect x="1109.5" y="181" width="0.6" height="15.0" fill="rgb(213,38,9)" rx="2" ry="2" />
+<text  x="1112.54" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (5,964,499 samples, 0.13%)</title><rect x="838.6" y="261" width="1.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="841.62" y="271.5" ></text>
+</g>
+<g >
+<title>_start (1,620,955 samples, 0.03%)</title><rect x="22.3" y="645" width="0.4" height="15.0" fill="rgb(245,185,44)" rx="2" ry="2" />
+<text  x="25.28" y="655.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (33,763,508 samples, 0.73%)</title><rect x="39.1" y="453" width="8.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="42.11" y="463.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="277" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (70,477,698 samples, 1.52%)</title><rect x="885.6" y="245" width="17.9" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="888.57" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (27,508,906 samples, 0.59%)</title><rect x="61.7" y="421" width="7.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="64.72" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (21,609,443 samples, 0.47%)</title><rect x="1165.5" y="277" width="5.5" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1168.55" y="287.5" ></text>
+</g>
+<g >
+<title>_dl_start (1,620,955 samples, 0.03%)</title><rect x="22.3" y="629" width="0.4" height="15.0" fill="rgb(237,151,36)" rx="2" ry="2" />
+<text  x="25.28" y="639.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (6,114,247 samples, 0.13%)</title><rect x="147.6" y="181" width="1.6" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="150.60" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (4,086,204 samples, 0.09%)</title><rect x="152.4" y="229" width="1.0" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="155.37" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (20,170,829 samples, 0.44%)</title><rect x="805.3" y="261" width="5.2" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="808.33" y="271.5" ></text>
+</g>
+<g >
+<title>__glibc_morecore (2,050,915 samples, 0.04%)</title><rect x="1088.6" y="101" width="0.5" height="15.0" fill="rgb(253,221,52)" rx="2" ry="2" />
+<text  x="1091.59" y="111.5" ></text>
+</g>
+<g >
+<title>elf_dynamic_do_Rela (934,732 samples, 0.02%)</title><rect x="22.5" y="549" width="0.2" height="15.0" fill="rgb(207,10,2)" rx="2" ry="2" />
+<text  x="25.46" y="559.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,275,756,047 samples, 27.53%)</title><rect x="840.7" y="277" width="324.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="843.66" y="287.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>operator new (17,106,308 samples, 0.37%)</title><rect x="143.2" y="197" width="4.4" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="146.25" y="207.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::basic_string (1,991,607 samples, 0.04%)</title><rect x="1052.4" y="213" width="0.5" height="15.0" fill="rgb(212,35,8)" rx="2" ry="2" />
+<text  x="1055.43" y="223.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkInstance::Run (4,582,749,355 samples, 98.90%)</title><rect x="23.0" y="581" width="1167.0" height="15.0" fill="rgb(228,110,26)" rx="2" ry="2" />
+<text  x="25.96" y="591.5" >benchmark::internal::BenchmarkInstance::Run</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="373" width="0.6" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1187.84" y="383.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (215,192,600 samples, 4.64%)</title><rect x="103.0" y="341" width="54.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="105.98" y="351.5" >AvlTr..</text>
+</g>
+<g >
+<title>_int_malloc (1,954,171 samples, 0.04%)</title><rect x="1182.8" y="277" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1185.76" y="287.5" ></text>
+</g>
+<g >
+<title>LatDumpCfg::enabled (12,041,153 samples, 0.26%)</title><rect x="1186.9" y="533" width="3.1" height="15.0" fill="rgb(248,200,48)" rx="2" ry="2" />
+<text  x="1189.93" y="543.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (48,088,316 samples, 1.04%)</title><rect x="407.8" y="437" width="12.2" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="410.77" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,094,757,155 samples, 23.63%)</title><rect x="871.8" y="261" width="278.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="874.78" y="271.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (8,594,757 samples, 0.19%)</title><rect x="132.9" y="245" width="2.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="135.92" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (3,952,364 samples, 0.09%)</title><rect x="741.0" y="293" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="744.04" y="303.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (4,110,886 samples, 0.09%)</title><rect x="153.4" y="213" width="1.1" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="156.41" y="223.5" ></text>
+</g>
+<g >
+<title>MakeBalancedOrder (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="469" width="1.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1188.87" y="479.5" ></text>
+</g>
+<g >
+<title>__brk (2,050,915 samples, 0.04%)</title><rect x="1088.6" y="69" width="0.5" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1091.59" y="79.5" ></text>
+</g>
+<g >
+<title>checked_request2size (3,947,391 samples, 0.09%)</title><rect x="1137.5" y="149" width="1.0" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1140.46" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,058,676 samples, 0.04%)</title><rect x="125.9" y="229" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="128.93" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,077,802,422 samples, 44.84%)</title><rect x="655.2" y="373" width="529.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="658.19" y="383.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (55,966,543 samples, 1.21%)</title><rect x="589.9" y="405" width="14.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="592.86" y="415.5" ></text>
+</g>
+<g >
+<title>__pthread_early_init (686,223 samples, 0.01%)</title><rect x="22.3" y="549" width="0.2" height="15.0" fill="rgb(241,167,39)" rx="2" ry="2" />
+<text  x="25.28" y="559.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (115,056,699 samples, 2.48%)</title><rect x="931.8" y="197" width="29.3" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="934.77" y="207.5" >Av..</text>
+</g>
+<g >
+<title>BenchInsertTemplate&lt;BM_Insert_Best (4,053,335,873 samples, 87.48%)</title><rect x="157.8" y="549" width="1032.2" height="15.0" fill="rgb(227,104,24)" rx="2" ry="2" />
+<text  x="160.78" y="559.5" >BenchInsertTemplate&lt;BM_Insert_Best</text>
+</g>
+<g >
+<title>benchmark::CPUInfo::Get (1,024,193 samples, 0.02%)</title><rect x="22.7" y="613" width="0.3" height="15.0" fill="rgb(231,123,29)" rx="2" ry="2" />
+<text  x="25.70" y="623.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (512,035,565 samples, 11.05%)</title><rect x="921.5" y="229" width="130.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="924.52" y="239.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>[unknown] (6,046,884 samples, 0.13%)</title><rect x="1070.3" y="101" width="1.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1073.27" y="111.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (8,427,771 samples, 0.18%)</title><rect x="136.2" y="229" width="2.1" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="139.18" y="239.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (8,101,072 samples, 0.17%)</title><rect x="980.6" y="149" width="2.0" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="983.58" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,136,581 samples, 0.05%)</title><rect x="101.4" y="325" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="104.36" y="335.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="293" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (42,253,168 samples, 0.91%)</title><rect x="10.0" y="645" width="10.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="13.00" y="655.5" ></text>
+</g>
+<g >
+<title>operator new (82,793,605 samples, 1.79%)</title><rect x="937.9" y="133" width="21.1" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="940.94" y="143.5" ></text>
+</g>
+<g >
+<title>_int_malloc (2,005,333 samples, 0.04%)</title><rect x="993.0" y="101" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="995.96" y="111.5" ></text>
+</g>
+<g >
+<title>operator new (84,054,282 samples, 1.81%)</title><rect x="1092.3" y="229" width="21.4" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1095.28" y="239.5" >o..</text>
+</g>
+<g >
+<title>_int_malloc (3,955,454 samples, 0.09%)</title><rect x="20.8" y="629" width="1.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="23.76" y="639.5" ></text>
+</g>
+<g >
+<title>benchmark::CPUInfo::CPUInfo (1,024,193 samples, 0.02%)</title><rect x="22.7" y="597" width="0.3" height="15.0" fill="rgb(235,139,33)" rx="2" ry="2" />
+<text  x="25.70" y="607.5" ></text>
+</g>
+<g >
+<title>malloc@plt (4,013,979 samples, 0.09%)</title><rect x="1024.7" y="133" width="1.0" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1027.69" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (225,767,127 samples, 4.87%)</title><rect x="100.3" y="357" width="57.5" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="103.28" y="367.5" >AvlTre..</text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,145,814 samples, 0.05%)</title><rect x="137.2" y="197" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="140.24" y="207.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="261" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (33,797,967 samples, 0.73%)</title><rect x="60.1" y="437" width="8.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="63.12" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (6,087,975 samples, 0.13%)</title><rect x="1181.2" y="309" width="1.6" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1184.21" y="319.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (19,739,314 samples, 0.43%)</title><rect x="1155.6" y="181" width="5.0" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1158.57" y="191.5" ></text>
+</g>
+<g >
+<title>[unknown] (3,904,842 samples, 0.08%)</title><rect x="1138.5" y="149" width="1.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1141.46" y="159.5" ></text>
+</g>
+<g >
+<title>malloc@plt (10,148,335 samples, 0.22%)</title><rect x="1111.1" y="213" width="2.6" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1114.10" y="223.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (39,370,866 samples, 0.85%)</title><rect x="1150.6" y="229" width="10.0" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1153.57" y="239.5" ></text>
+</g>
+<g >
+<title>_int_malloc (36,157,333 samples, 0.78%)</title><rect x="1100.9" y="197" width="9.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1103.87" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,011,042 samples, 0.04%)</title><rect x="916.9" y="213" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="919.88" y="223.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (103,209,337 samples, 2.23%)</title><rect x="1114.2" y="213" width="26.3" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1117.19" y="223.5" >s..</text>
+</g>
+<g >
+<title>malloc@plt (2,039,141 samples, 0.04%)</title><rect x="969.8" y="181" width="0.5" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="972.76" y="191.5" ></text>
+</g>
+<g >
+<title>_int_malloc (8,518,268 samples, 0.18%)</title><rect x="145.4" y="165" width="2.2" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="148.43" y="175.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="373" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="383.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="437" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="447.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="325" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="335.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (39,370,866 samples, 0.85%)</title><rect x="1150.6" y="245" width="10.0" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1153.57" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,010,185 samples, 0.09%)</title><rect x="72.5" y="405" width="1.0" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="75.52" y="415.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (14,804,528 samples, 0.32%)</title><rect x="120.5" y="277" width="3.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="123.55" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,167,678 samples, 0.09%)</title><rect x="51.0" y="437" width="1.0" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="53.95" y="447.5" ></text>
+</g>
+<g >
+<title>[unknown] (2,005,333 samples, 0.04%)</title><rect x="993.0" y="85" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="995.96" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (158,513,132 samples, 3.42%)</title><rect x="1051.9" y="229" width="40.4" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1054.91" y="239.5" >Avl..</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (24,169,770 samples, 0.52%)</title><rect x="728.8" y="309" width="6.2" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="731.80" y="319.5" ></text>
+</g>
+<g >
+<title>operator new (36,168,463 samples, 0.78%)</title><rect x="961.1" y="197" width="9.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="964.07" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (46,058,508 samples, 0.99%)</title><rect x="267.7" y="485" width="11.8" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="270.73" y="495.5" ></text>
+</g>
+<g >
+<title>operator new (39,669,346 samples, 0.86%)</title><rect x="1140.5" y="245" width="10.1" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1143.47" y="255.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (6,172,665 samples, 0.13%)</title><rect x="1185.4" y="501" width="1.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="511.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (5,964,499 samples, 0.13%)</title><rect x="838.6" y="245" width="1.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="841.62" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (44,039,735 samples, 0.95%)</title><rect x="557.6" y="405" width="11.2" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="560.60" y="415.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (1,834,987 samples, 0.04%)</title><rect x="154.5" y="245" width="0.4" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="157.46" y="255.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (6,115,998 samples, 0.13%)</title><rect x="154.9" y="229" width="1.6" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="157.93" y="239.5" ></text>
+</g>
+<g >
+<title>sysmalloc (1,988,035 samples, 0.04%)</title><rect x="1019.0" y="101" width="0.5" height="15.0" fill="rgb(213,38,9)" rx="2" ry="2" />
+<text  x="1022.04" y="111.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (1,047,709 samples, 0.02%)</title><rect x="1186.4" y="261" width="0.3" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1189.40" y="271.5" ></text>
+</g>
+<g >
+<title>std::vector&lt;int, std::allocator&lt;int&gt; &gt;::push_back (1,063,463 samples, 0.02%)</title><rect x="1186.7" y="277" width="0.2" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1189.66" y="287.5" ></text>
+</g>
+<g >
+<title>BM_Insert_Best (4,582,749,355 samples, 98.90%)</title><rect x="23.0" y="565" width="1167.0" height="15.0" fill="rgb(228,106,25)" rx="2" ry="2" />
+<text  x="25.96" y="575.5" >BM_Insert_Best</text>
+</g>
+<g >
+<title>operator new (5,974,200 samples, 0.13%)</title><rect x="19.2" y="629" width="1.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="22.24" y="639.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="357" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (10,132,412 samples, 0.22%)</title><rect x="918.4" y="197" width="2.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="921.44" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (12,187,172 samples, 0.26%)</title><rect x="868.7" y="229" width="3.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="871.68" y="239.5" ></text>
+</g>
+<g >
+<title>_int_malloc (14,089,906 samples, 0.30%)</title><rect x="1021.1" y="133" width="3.6" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1024.10" y="143.5" ></text>
+</g>
+<g >
+<title>do_lookup_x (467,366 samples, 0.01%)</title><rect x="22.6" y="485" width="0.1" height="15.0" fill="rgb(245,187,44)" rx="2" ry="2" />
+<text  x="25.58" y="495.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (57,958,645 samples, 1.25%)</title><rect x="279.5" y="485" width="14.7" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="282.46" y="495.5" ></text>
+</g>
+<g >
+<title>benchmark::(anonymous namespace)::CpuScaling (1,024,193 samples, 0.02%)</title><rect x="22.7" y="581" width="0.3" height="15.0" fill="rgb(207,12,2)" rx="2" ry="2" />
+<text  x="25.70" y="591.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkRunner::DoNIterations (4,582,749,355 samples, 98.90%)</title><rect x="23.0" y="613" width="1167.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="25.96" y="623.5" >benchmark::internal::BenchmarkRunner::DoNIterations</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (6,306,975 samples, 0.14%)</title><rect x="106.2" y="309" width="1.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="109.22" y="319.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (31,753,185 samples, 0.69%)</title><rect x="1141.5" y="229" width="8.1" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1144.49" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (36,174,377 samples, 0.78%)</title><rect x="594.9" y="389" width="9.2" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="597.90" y="399.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (217,573,996 samples, 4.70%)</title><rect x="971.8" y="197" width="55.4" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="974.83" y="207.5" >std::..</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,033,607 samples, 0.09%)</title><rect x="97.8" y="341" width="1.0" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="100.75" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,734,673,545 samples, 37.44%)</title><rect x="742.1" y="325" width="441.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="745.05" y="335.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (2,021,962 samples, 0.04%)</title><rect x="810.5" y="277" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="813.47" y="287.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="309" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (1,980,522 samples, 0.04%)</title><rect x="709.0" y="309" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="711.96" y="319.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (213,451,317 samples, 4.61%)</title><rect x="972.9" y="165" width="54.3" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="975.88" y="175.5" >std::..</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (4,086,204 samples, 0.09%)</title><rect x="152.4" y="213" width="1.0" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="155.37" y="223.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (5,994,043 samples, 0.13%)</title><rect x="1025.7" y="149" width="1.5" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="1028.71" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (21,089,119 samples, 0.46%)</title><rect x="72.5" y="421" width="5.4" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="75.52" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (58,204,677 samples, 1.26%)</title><rect x="335.2" y="469" width="14.8" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="338.19" y="479.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (5,804,570 samples, 0.13%)</title><rect x="29.3" y="469" width="1.4" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="32.25" y="479.5" ></text>
+</g>
+<g >
+<title>__GI___sbrk (2,082,971 samples, 0.04%)</title><rect x="1109.5" y="149" width="0.6" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="1112.54" y="159.5" ></text>
+</g>
+<g >
+<title>_int_malloc (6,046,884 samples, 0.13%)</title><rect x="1070.3" y="117" width="1.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1073.27" y="127.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (20,071,230 samples, 0.43%)</title><rect x="1174.1" y="261" width="5.1" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1177.05" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (1,219,385 samples, 0.03%)</title><rect x="157.0" y="309" width="0.3" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="159.98" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (1,965,352 samples, 0.04%)</title><rect x="921.0" y="197" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="924.02" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,033,242 samples, 0.04%)</title><rect x="840.1" y="245" width="0.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="843.14" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,261,939 samples, 0.09%)</title><rect x="110.9" y="293" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="113.88" y="303.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="437" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,157,094 samples, 0.05%)</title><rect x="99.7" y="325" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="102.73" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (36,278,968 samples, 0.78%)</title><rect x="10.0" y="629" width="9.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="13.00" y="639.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (33,849,848 samples, 0.73%)</title><rect x="764.6" y="293" width="8.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="767.59" y="303.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="325" width="0.5" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1187.33" y="335.5" ></text>
+</g>
+<g >
+<title>operator new (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="325" width="0.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1187.84" y="335.5" ></text>
+</g>
+<g >
+<title>sysmalloc (2,050,915 samples, 0.04%)</title><rect x="1088.6" y="117" width="0.5" height="15.0" fill="rgb(213,38,9)" rx="2" ry="2" />
+<text  x="1091.59" y="127.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (107,050,368 samples, 2.31%)</title><rect x="933.8" y="149" width="27.3" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="936.81" y="159.5" >s..</text>
+</g>
+<g >
+<title>checked_request2size (1,978,368 samples, 0.04%)</title><rect x="1088.1" y="117" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1091.08" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (4,192,030 samples, 0.09%)</title><rect x="126.5" y="229" width="1.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="129.46" y="239.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="421" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="431.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_create (2,022,663 samples, 0.04%)</title><rect x="1178.6" y="229" width="0.6" height="15.0" fill="rgb(248,198,47)" rx="2" ry="2" />
+<text  x="1181.65" y="239.5" ></text>
+</g>
+<g >
+<title>_int_malloc (1,996,534 samples, 0.04%)</title><rect x="1181.8" y="213" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1184.75" y="223.5" ></text>
+</g>
+<g >
+<title>alloc_perturb (2,031,432 samples, 0.04%)</title><rect x="1046.2" y="165" width="0.6" height="15.0" fill="rgb(234,134,32)" rx="2" ry="2" />
+<text  x="1049.25" y="175.5" ></text>
+</g>
+<g >
+<title>[unknown] (6,046,884 samples, 0.13%)</title><rect x="1070.3" y="133" width="1.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1073.27" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateRight (16,238,585 samples, 0.35%)</title><rect x="899.4" y="229" width="4.1" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="902.38" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (10,570,335 samples, 0.23%)</title><rect x="114.7" y="293" width="2.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="117.65" y="303.5" ></text>
+</g>
+<g >
+<title>[unknown] (1,988,035 samples, 0.04%)</title><rect x="1019.0" y="37" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1022.04" y="47.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (248,206,444 samples, 5.36%)</title><rect x="94.6" y="373" width="63.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="97.57" y="383.5" >AvlTre..</text>
+</g>
+<g >
+<title>AvlTreeMap::height (12,053,802 samples, 0.26%)</title><rect x="601.0" y="373" width="3.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="604.04" y="383.5" ></text>
+</g>
+<g >
+<title>operator new (165,110,861 samples, 3.56%)</title><rect x="983.7" y="149" width="42.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="986.67" y="159.5" >ope..</text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="357" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (13,960,156 samples, 0.30%)</title><rect x="397.0" y="453" width="3.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="400.02" y="463.5" ></text>
+</g>
+<g >
+<title>operator new (15,646,797 samples, 0.34%)</title><rect x="1167.1" y="213" width="3.9" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1170.06" y="223.5" ></text>
+</g>
+<g >
+<title>BM_Insert_Best (6,172,665 samples, 0.13%)</title><rect x="1185.4" y="533" width="1.5" height="15.0" fill="rgb(228,106,25)" rx="2" ry="2" />
+<text  x="1188.36" y="543.5" ></text>
+</g>
+<g >
+<title>_int_malloc (3,904,842 samples, 0.08%)</title><rect x="1138.5" y="165" width="1.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1141.46" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (10,057,824 samples, 0.22%)</title><rect x="865.6" y="229" width="2.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="868.61" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (28,248,560 samples, 0.61%)</title><rect x="28.7" y="485" width="7.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="31.71" y="495.5" ></text>
+</g>
+<g >
+<title>operator new (2,053,499 samples, 0.04%)</title><rect x="1183.8" y="325" width="0.5" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1186.80" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (20,033,739 samples, 0.43%)</title><rect x="650.1" y="357" width="5.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="653.09" y="367.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (4,086,204 samples, 0.09%)</title><rect x="152.4" y="181" width="1.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="155.37" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (12,706,258 samples, 0.27%)</title><rect x="82.7" y="389" width="3.3" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="85.74" y="399.5" ></text>
+</g>
+<g >
+<title>_int_malloc (7,672,015 samples, 0.17%)</title><rect x="1162.1" y="229" width="1.9" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1165.08" y="239.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (2,149,998 samples, 0.05%)</title><rect x="1118.8" y="181" width="0.5" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1121.77" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (48,220,076 samples, 1.04%)</title><rect x="458.9" y="437" width="12.3" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="461.88" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (2,143,428 samples, 0.05%)</title><rect x="137.8" y="213" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="140.79" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (20,025,815 samples, 0.43%)</title><rect x="330.1" y="469" width="5.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="333.09" y="479.5" ></text>
+</g>
+<g >
+<title>operator new (16,080,762 samples, 0.35%)</title><rect x="1174.6" y="229" width="4.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1177.55" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (105,185,349 samples, 2.27%)</title><rect x="1113.7" y="245" width="26.8" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1116.69" y="255.5" >A..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,155,659,468 samples, 46.52%)</title><rect x="635.9" y="389" width="548.9" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="638.88" y="399.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="389" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="399.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (6,028,093 samples, 0.13%)</title><rect x="928.7" y="181" width="1.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="931.71" y="191.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (1,834,987 samples, 0.04%)</title><rect x="154.5" y="197" width="0.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="157.46" y="207.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (1,834,987 samples, 0.04%)</title><rect x="154.5" y="213" width="0.4" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="157.46" y="223.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (140,977,642 samples, 3.04%)</title><rect x="985.2" y="133" width="35.9" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="988.20" y="143.5" >__G..</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (12,522,902 samples, 0.27%)</title><rect x="125.4" y="261" width="3.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="128.40" y="271.5" ></text>
+</g>
+<g >
+<title>_int_malloc (3,927,835 samples, 0.08%)</title><rect x="1180.2" y="261" width="1.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1183.21" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,038,415 samples, 0.04%)</title><rect x="832.0" y="245" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="834.98" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (157,212,571 samples, 3.39%)</title><rect x="930.2" y="213" width="40.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="933.24" y="223.5" >Avl..</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (42,418,405 samples, 0.92%)</title><rect x="699.2" y="341" width="10.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="702.16" y="351.5" ></text>
+</g>
+<g >
+<title>_int_malloc (102,392,033 samples, 2.21%)</title><rect x="993.5" y="117" width="26.0" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="996.47" y="127.5" >_..</text>
+</g>
+<g >
+<title>std::char_traits&lt;char&gt;::assign (1,991,607 samples, 0.04%)</title><rect x="1052.4" y="181" width="0.5" height="15.0" fill="rgb(226,98,23)" rx="2" ry="2" />
+<text  x="1055.43" y="191.5" ></text>
+</g>
+<g >
+<title>MakeBalancedOrder (6,172,665 samples, 0.13%)</title><rect x="1185.4" y="517" width="1.5" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1188.36" y="527.5" ></text>
+</g>
+<g >
+<title>__brk (2,023,308 samples, 0.04%)</title><rect x="21.8" y="629" width="0.5" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="24.77" y="639.5" ></text>
+</g>
+<g >
+<title>checked_request2size (1,989,403 samples, 0.04%)</title><rect x="1177.6" y="197" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1180.64" y="207.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (6,114,247 samples, 0.13%)</title><rect x="147.6" y="165" width="1.6" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="150.60" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (432,223,331 samples, 9.33%)</title><rect x="47.7" y="469" width="110.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="50.71" y="479.5" >AvlTreeMap::i..</text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (2,033,659 samples, 0.04%)</title><rect x="116.8" y="277" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="119.83" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (56,065,724 samples, 1.21%)</title><rect x="760.0" y="309" width="14.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="762.96" y="319.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (2,151,909 samples, 0.05%)</title><rect x="142.7" y="165" width="0.5" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="145.70" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (20,059,103 samples, 0.43%)</title><rect x="563.7" y="389" width="5.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="566.71" y="399.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (14,955,725 samples, 0.32%)</title><rect x="143.8" y="181" width="3.8" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="146.79" y="191.5" ></text>
+</g>
+<g >
+<title>__brk (1,988,035 samples, 0.04%)</title><rect x="1019.0" y="53" width="0.5" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1022.04" y="63.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (5,906,785 samples, 0.13%)</title><rect x="1153.1" y="197" width="1.5" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1156.06" y="207.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (37,464,515 samples, 0.81%)</title><rect x="1151.1" y="213" width="9.5" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1154.06" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (4,146,196 samples, 0.09%)</title><rect x="88.1" y="389" width="1.1" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="91.14" y="399.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="325" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (13,869,035 samples, 0.30%)</title><rect x="591.4" y="389" width="3.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="594.37" y="399.5" ></text>
+</g>
+<g >
+<title>benchmark::BenchmarkReporter::Context::Context (1,024,193 samples, 0.02%)</title><rect x="22.7" y="629" width="0.3" height="15.0" fill="rgb(219,67,16)" rx="2" ry="2" />
+<text  x="25.70" y="639.5" ></text>
+</g>
+<g >
+<title>memcpy@plt (4,005,985 samples, 0.09%)</title><rect x="982.6" y="149" width="1.1" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
+<text  x="985.64" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,033,878 samples, 0.04%)</title><rect x="871.3" y="213" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="874.27" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::node::node (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="389" width="0.6" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
+<text  x="1187.84" y="399.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (2,151,909 samples, 0.05%)</title><rect x="142.7" y="149" width="0.5" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="145.70" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (18,274,001 samples, 0.39%)</title><rect x="31.2" y="453" width="4.7" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="34.25" y="463.5" ></text>
+</g>
+<g >
+<title>malloc@plt (1,942,611 samples, 0.04%)</title><rect x="1182.3" y="229" width="0.5" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1185.26" y="239.5" ></text>
+</g>
+<g >
+<title>bench_insert (4,633,626,433 samples, 100.00%)</title><rect x="10.0" y="661" width="1180.0" height="15.0" fill="rgb(222,80,19)" rx="2" ry="2" />
+<text  x="13.00" y="671.5" >bench_insert</text>
+</g>
+<g >
+<title>dl_main (1,620,955 samples, 0.03%)</title><rect x="22.3" y="581" width="0.4" height="15.0" fill="rgb(236,145,34)" rx="2" ry="2" />
+<text  x="25.28" y="591.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (75,990,509 samples, 1.64%)</title><rect x="135.1" y="245" width="19.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="138.11" y="255.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (3,939,145 samples, 0.09%)</title><rect x="1181.8" y="261" width="1.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1184.75" y="271.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::(anonymous namespace)::RunBenchmarks (4,583,773,548 samples, 98.92%)</title><rect x="22.7" y="645" width="1167.3" height="15.0" fill="rgb(214,43,10)" rx="2" ry="2" />
+<text  x="25.70" y="655.5" >benchmark::internal::(anonymous namespace)::RunBenchmarks</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (58,396,859 samples, 1.26%)</title><rect x="670.0" y="357" width="14.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="672.95" y="367.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (1,047,709 samples, 0.02%)</title><rect x="1186.4" y="277" width="0.3" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1189.40" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (44,043,178 samples, 0.95%)</title><rect x="799.3" y="277" width="11.2" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="802.25" y="287.5" ></text>
+</g>
+<g >
+<title>alloc_perturb (5,989,418 samples, 0.13%)</title><rect x="1016.0" y="101" width="1.5" height="15.0" fill="rgb(234,134,32)" rx="2" ry="2" />
+<text  x="1019.01" y="111.5" ></text>
+</g>
+<g >
+<title>operator new (102,163,764 samples, 2.20%)</title><rect x="1064.7" y="165" width="26.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1067.69" y="175.5" >o..</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (82,184,810 samples, 1.77%)</title><rect x="329.1" y="485" width="20.9" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="332.08" y="495.5" ></text>
+</g>
+<g >
+<title>_dl_start_final (1,620,955 samples, 0.03%)</title><rect x="22.3" y="613" width="0.4" height="15.0" fill="rgb(252,216,51)" rx="2" ry="2" />
+<text  x="25.28" y="623.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (72,455,129 samples, 1.56%)</title><rect x="550.4" y="421" width="18.4" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="553.37" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,033,659 samples, 0.04%)</title><rect x="116.8" y="261" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="119.83" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (36,210,133 samples, 0.78%)</title><rect x="512.5" y="421" width="9.2" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="515.50" y="431.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="341" width="0.5" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1187.33" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (10,079,667 samples, 0.22%)</title><rect x="652.6" y="341" width="2.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="655.62" y="351.5" ></text>
+</g>
+<g >
+<title>_int_malloc (58,433,149 samples, 1.26%)</title><rect x="1034.4" y="181" width="14.9" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1037.45" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (100,186,929 samples, 2.16%)</title><rect x="394.5" y="469" width="25.5" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="397.50" y="479.5" >A..</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (48,511,014 samples, 1.05%)</title><rect x="623.5" y="389" width="12.4" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="626.53" y="399.5" ></text>
+</g>
+<g >
+<title>_int_malloc (4,110,886 samples, 0.09%)</title><rect x="153.4" y="197" width="1.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="156.41" y="207.5" ></text>
+</g>
+<g >
+<title>std::istream::sentry::sentry (1,024,193 samples, 0.02%)</title><rect x="22.7" y="533" width="0.3" height="15.0" fill="rgb(240,163,39)" rx="2" ry="2" />
+<text  x="25.70" y="543.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (313,687,249 samples, 6.77%)</title><rect x="77.9" y="421" width="79.9" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="80.89" y="431.5" >AvlTreeMa..</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (21,880,987 samples, 0.47%)</title><rect x="735.0" y="309" width="5.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="737.95" y="319.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="405" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="415.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,037,095 samples, 0.09%)</title><rect x="773.2" y="277" width="1.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="776.21" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,096,379 samples, 0.05%)</title><rect x="94.0" y="341" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="97.03" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (9,927,729 samples, 0.21%)</title><rect x="97.8" y="357" width="2.5" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="100.75" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (25,391,843 samples, 0.55%)</title><rect x="41.2" y="437" width="6.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="44.24" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,874,996,363 samples, 83.63%)</title><rect x="198.6" y="533" width="986.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="201.55" y="543.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (16,238,585 samples, 0.35%)</title><rect x="899.4" y="213" width="4.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="902.38" y="223.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (154,498,429 samples, 3.33%)</title><rect x="1052.9" y="181" width="39.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1055.94" y="191.5" >std..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,421,651,045 samples, 30.68%)</title><rect x="812.0" y="293" width="362.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="815.02" y="303.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>operator new (79,131,410 samples, 1.71%)</title><rect x="1119.8" y="181" width="20.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1122.81" y="191.5" ></text>
+</g>
+<g >
+<title>alloc_perturb (3,974,568 samples, 0.09%)</title><rect x="1135.4" y="133" width="1.0" height="15.0" fill="rgb(234,134,32)" rx="2" ry="2" />
+<text  x="1138.43" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,046,865 samples, 0.09%)</title><rect x="811.0" y="261" width="1.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="813.99" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (155,628,488 samples, 3.36%)</title><rect x="117.3" y="293" width="39.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="120.35" y="303.5" >Avl..</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,012,799 samples, 0.04%)</title><rect x="684.3" y="325" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="687.31" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (8,447,124 samples, 0.18%)</title><rect x="92.4" y="373" width="2.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="95.42" y="383.5" ></text>
+</g>
+<g >
+<title>checked_request2size (2,002,486 samples, 0.04%)</title><rect x="969.2" y="165" width="0.6" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="972.25" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (15,929,844 samples, 0.34%)</title><rect x="467.1" y="421" width="4.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="470.10" y="431.5" ></text>
+</g>
+<g >
+<title>memcpy@plt (1,946,330 samples, 0.04%)</title><rect x="1119.3" y="181" width="0.5" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
+<text  x="1122.32" y="191.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="357" width="0.6" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1187.84" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,146,196 samples, 0.09%)</title><rect x="88.1" y="373" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="91.14" y="383.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (6,114,247 samples, 0.13%)</title><rect x="147.6" y="197" width="1.6" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="150.60" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (6,037,472 samples, 0.13%)</title><rect x="831.0" y="261" width="1.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="833.96" y="271.5" ></text>
+</g>
+<g >
+<title>bool benchmark::(anonymous namespace)::ReadFromFile&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; (1,024,193 samples, 0.02%)</title><rect x="22.7" y="565" width="0.3" height="15.0" fill="rgb(228,105,25)" rx="2" ry="2" />
+<text  x="25.70" y="575.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,421,036,911 samples, 52.25%)</title><rect x="568.8" y="421" width="616.6" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="571.82" y="431.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>__GI___libc_malloc (67,869,562 samples, 1.46%)</title><rect x="1093.8" y="213" width="17.3" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1096.82" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (6,001,875 samples, 0.13%)</title><rect x="17.7" y="613" width="1.5" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="20.71" y="623.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,598,081,370 samples, 34.49%)</title><rect x="774.2" y="309" width="407.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="777.24" y="319.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,143,428 samples, 0.05%)</title><rect x="137.8" y="197" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="140.79" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (196,157,693 samples, 4.23%)</title><rect x="107.8" y="325" width="50.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="110.82" y="335.5" >AvlTr..</text>
+</g>
+<g >
+<title>elf_machine_rela (934,732 samples, 0.02%)</title><rect x="22.5" y="533" width="0.2" height="15.0" fill="rgb(230,117,28)" rx="2" ry="2" />
+<text  x="25.46" y="543.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (14,087,906 samples, 0.30%)</title><rect x="857.9" y="245" width="3.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="860.94" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (6,004,289 samples, 0.13%)</title><rect x="457.4" y="437" width="1.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="460.35" y="447.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (1,917,142 samples, 0.04%)</title><rect x="157.3" y="293" width="0.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="160.29" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (57,971,124 samples, 1.25%)</title><rect x="727.3" y="325" width="14.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="730.29" y="335.5" ></text>
+</g>
+<g >
+<title>[unknown] (3,958,817 samples, 0.09%)</title><rect x="1125.4" y="117" width="1.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1128.38" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,210,203 samples, 0.09%)</title><rect x="136.7" y="213" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="139.71" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (14,755,796 samples, 0.32%)</title><rect x="52.0" y="421" width="3.8" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="55.01" y="431.5" ></text>
+</g>
+<g >
+<title>checked_request2size (3,901,341 samples, 0.08%)</title><rect x="1159.1" y="149" width="1.0" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1162.10" y="159.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="341" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="351.5" ></text>
+</g>
+<g >
+<title>checked_request2size (2,018,122 samples, 0.04%)</title><rect x="1089.1" y="133" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1092.11" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (14,069,765 samples, 0.30%)</title><rect x="632.3" y="357" width="3.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="635.30" y="367.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (10,541,517 samples, 0.23%)</title><rect x="149.2" y="197" width="2.6" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="152.16" y="207.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (14,091,026 samples, 0.30%)</title><rect x="1174.6" y="213" width="3.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1177.55" y="223.5" ></text>
+</g>
+<g >
+<title>__memcpy_evex_unaligned_erms (1,834,987 samples, 0.04%)</title><rect x="154.5" y="181" width="0.4" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="157.46" y="191.5" ></text>
+</g>
+<g >
+<title>operator new (11,799,710 samples, 0.25%)</title><rect x="1171.0" y="277" width="3.1" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1174.05" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,148,742 samples, 0.05%)</title><rect x="134.6" y="213" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="137.56" y="223.5" ></text>
+</g>
+<g >
+<title>checked_request2size (2,030,604 samples, 0.04%)</title><rect x="957.5" y="85" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="960.47" y="95.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (3,939,145 samples, 0.09%)</title><rect x="1181.8" y="293" width="1.0" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1184.75" y="303.5" ></text>
+</g>
+<g >
+<title>_int_malloc (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="293" width="0.6" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1187.84" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (12,176,633 samples, 0.26%)</title><rect x="761.5" y="293" width="3.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="764.49" y="303.5" ></text>
+</g>
+<g >
+<title>[unknown] (17,961,004 samples, 0.39%)</title><rect x="1011.4" y="101" width="4.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1014.44" y="111.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (15,938,536 samples, 0.34%)</title><rect x="894.3" y="213" width="4.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="897.30" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (527,261,232 samples, 11.38%)</title><rect x="23.5" y="517" width="134.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="26.50" y="527.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::balance (58,416,049 samples, 1.26%)</title><rect x="856.9" y="261" width="14.9" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="859.91" y="271.5" ></text>
+</g>
+<g >
+<title>[unknown] (2,005,333 samples, 0.04%)</title><rect x="993.0" y="117" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="995.96" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (400,555,659 samples, 8.64%)</title><rect x="55.8" y="453" width="102.0" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="58.77" y="463.5" >AvlTreeMap::..</text>
+</g>
+<g >
+<title>_int_malloc (2,053,499 samples, 0.04%)</title><rect x="1183.8" y="293" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1186.80" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (14,856,393 samples, 0.32%)</title><rect x="82.2" y="405" width="3.8" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="85.19" y="415.5" ></text>
+</g>
+<g >
+<title>benchmark::internal::(anonymous namespace)::RunInThread (4,582,749,355 samples, 98.90%)</title><rect x="23.0" y="597" width="1167.0" height="15.0" fill="rgb(208,15,3)" rx="2" ry="2" />
+<text  x="25.96" y="607.5" >benchmark::internal::(anonymous namespace)::RunInThread</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (3,939,145 samples, 0.09%)</title><rect x="1181.8" y="277" width="1.0" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1184.75" y="287.5" ></text>
+</g>
+<g >
+<title>arena_for_chunk (1,994,944 samples, 0.04%)</title><rect x="1164.0" y="229" width="0.5" height="15.0" fill="rgb(252,216,51)" rx="2" ry="2" />
+<text  x="1167.04" y="239.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (78,787,963 samples, 1.70%)</title><rect x="938.4" y="117" width="20.1" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="941.44" y="127.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,605,996,650 samples, 56.24%)</title><rect x="521.7" y="437" width="663.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="524.72" y="447.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (20,071,230 samples, 0.43%)</title><rect x="1174.1" y="277" width="5.1" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1177.05" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (40,036,340 samples, 0.86%)</title><rect x="830.5" y="277" width="10.2" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="833.47" y="287.5" ></text>
+</g>
+<g >
+<title>[unknown] (3,958,817 samples, 0.09%)</title><rect x="1125.4" y="149" width="1.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1128.38" y="159.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (6,297,542 samples, 0.14%)</title><rect x="122.7" y="261" width="1.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="125.72" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,054,238 samples, 0.04%)</title><rect x="110.4" y="293" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="113.36" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (4,046,865 samples, 0.09%)</title><rect x="811.0" y="245" width="1.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="813.99" y="255.5" ></text>
+</g>
+<g >
+<title>__glibc_morecore (1,988,035 samples, 0.04%)</title><rect x="1019.0" y="85" width="0.5" height="15.0" fill="rgb(253,221,52)" rx="2" ry="2" />
+<text  x="1022.04" y="95.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,095,003 samples, 0.05%)</title><rect x="102.4" y="309" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="105.44" y="319.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="341" width="0.6" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1187.84" y="351.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (6,172,665 samples, 0.13%)</title><rect x="1185.4" y="485" width="1.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="495.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (17,506,398 samples, 0.38%)</title><rect x="1161.1" y="245" width="4.4" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1164.09" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (6,447,757 samples, 0.14%)</title><rect x="133.5" y="229" width="1.6" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="136.46" y="239.5" ></text>
+</g>
+<g >
+<title>operator new (6,115,998 samples, 0.13%)</title><rect x="154.9" y="245" width="1.6" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="157.93" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (8,058,117 samples, 0.17%)</title><rect x="928.2" y="213" width="2.0" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="931.19" y="223.5" ></text>
+</g>
+<g >
+<title>operator new (4,110,886 samples, 0.09%)</title><rect x="153.4" y="229" width="1.1" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="156.41" y="239.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (32,099,473 samples, 0.69%)</title><rect x="961.6" y="181" width="8.2" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="964.58" y="191.5" ></text>
+</g>
+<g >
+<title>operator new (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="309" width="0.5" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1187.33" y="319.5" ></text>
+</g>
+<g >
+<title>std::basic_istream&lt;char, std::char_traits&lt;char&gt; &gt;&amp; std::operator&gt;&gt;&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; (1,024,193 samples, 0.02%)</title><rect x="22.7" y="549" width="0.3" height="15.0" fill="rgb(240,164,39)" rx="2" ry="2" />
+<text  x="25.70" y="559.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (27,861,178 samples, 0.60%)</title><rect x="140.5" y="213" width="7.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="143.51" y="223.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (1,047,709 samples, 0.02%)</title><rect x="1186.4" y="229" width="0.3" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1189.40" y="239.5" ></text>
+</g>
+<g >
+<title>operator new (19,417,670 samples, 0.42%)</title><rect x="1160.6" y="261" width="4.9" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1163.60" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,147,000 samples, 0.05%)</title><rect x="132.9" y="213" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="135.92" y="223.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (2,804,524,212 samples, 60.53%)</title><rect x="471.2" y="453" width="714.2" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="474.16" y="463.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>benchmark::internal::BenchmarkRunner::DoOneRepetition (4,582,749,355 samples, 98.90%)</title><rect x="23.0" y="629" width="1167.0" height="15.0" fill="rgb(212,33,8)" rx="2" ry="2" />
+<text  x="25.96" y="639.5" >benchmark::internal::BenchmarkRunner::DoOneRepetition</text>
+</g>
+<g >
+<title>operator new (23,722,790 samples, 0.51%)</title><rect x="1154.6" y="197" width="6.0" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1157.56" y="207.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="309" width="0.6" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1187.84" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,128,651 samples, 0.05%)</title><rect x="111.4" y="277" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="114.43" y="287.5" ></text>
+</g>
+<g >
+<title>[unknown] (2,034,732 samples, 0.04%)</title><rect x="1184.8" y="277" width="0.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1187.84" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (55,132,788 samples, 1.19%)</title><rect x="138.3" y="229" width="14.1" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="141.33" y="239.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (17,642,970 samples, 0.38%)</title><rect x="1166.6" y="229" width="4.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1169.56" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (24,029,332 samples, 0.52%)</title><rect x="678.2" y="341" width="6.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="681.19" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,150,135 samples, 0.05%)</title><rect x="82.2" y="389" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="85.19" y="399.5" ></text>
+</g>
+<g >
+<title>checked_request2size (6,094,384 samples, 0.13%)</title><rect x="1019.5" y="117" width="1.6" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1022.55" y="127.5" ></text>
+</g>
+<g >
+<title>checked_request2size (3,970,474 samples, 0.09%)</title><rect x="1136.4" y="133" width="1.1" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1139.45" y="143.5" ></text>
+</g>
+<g >
+<title>checked_request2size (8,057,725 samples, 0.17%)</title><rect x="1046.8" y="165" width="2.0" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1049.76" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (27,508,906 samples, 0.59%)</title><rect x="61.7" y="405" width="7.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="64.72" y="415.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="309" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="319.5" ></text>
+</g>
+<g >
+<title>[unknown] (9,968,848 samples, 0.22%)</title><rect x="954.4" y="85" width="2.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="957.42" y="95.5" ></text>
+</g>
+<g >
+<title>__GI___sbrk (2,023,308 samples, 0.04%)</title><rect x="21.8" y="645" width="0.5" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="24.77" y="655.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (115,931,964 samples, 2.50%)</title><rect x="264.7" y="501" width="29.5" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="267.70" y="511.5" >Av..</text>
+</g>
+<g >
+<title>__GI___libc_malloc (76,632,408 samples, 1.65%)</title><rect x="1029.8" y="197" width="19.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1032.82" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,280,250,624 samples, 70.79%)</title><rect x="350.0" y="485" width="835.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="353.01" y="495.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>_int_malloc (43,479,909 samples, 0.94%)</title><rect x="1126.4" y="149" width="11.1" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1129.38" y="159.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (1,954,171 samples, 0.04%)</title><rect x="1182.8" y="293" width="0.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1185.76" y="303.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (5,955,384 samples, 0.13%)</title><rect x="1179.7" y="277" width="1.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1182.69" y="287.5" ></text>
+</g>
+<g >
+<title>[unknown] (4,058,691 samples, 0.09%)</title><rect x="1175.1" y="165" width="1.0" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1178.09" y="175.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (103,209,337 samples, 2.23%)</title><rect x="1114.2" y="197" width="26.3" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1117.19" y="207.5" >s..</text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (2,021,962 samples, 0.04%)</title><rect x="810.5" y="261" width="0.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="813.47" y="271.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="293" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="303.5" ></text>
+</g>
+<g >
+<title>malloc@plt (2,074,304 samples, 0.04%)</title><rect x="151.8" y="197" width="0.6" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="154.84" y="207.5" ></text>
+</g>
+<g >
+<title>__libc_early_init (686,223 samples, 0.01%)</title><rect x="22.3" y="565" width="0.2" height="15.0" fill="rgb(248,202,48)" rx="2" ry="2" />
+<text  x="25.28" y="575.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,961,451,869 samples, 42.33%)</title><rect x="684.8" y="357" width="499.5" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="687.82" y="367.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="389" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="399.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (4,174,888 samples, 0.09%)</title><rect x="127.5" y="245" width="1.1" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="130.52" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateLeft (1,967,291 samples, 0.04%)</title><rect x="709.5" y="325" width="0.5" height="15.0" fill="rgb(220,69,16)" rx="2" ry="2" />
+<text  x="712.46" y="335.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (154,498,429 samples, 3.33%)</title><rect x="1052.9" y="197" width="39.4" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="1055.94" y="207.5" >std..</text>
+</g>
+<g >
+<title>AvlTreeMap::height (4,290,813 samples, 0.09%)</title><rect x="121.6" y="245" width="1.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="124.62" y="255.5" ></text>
+</g>
+<g >
+<title>_dl_sysdep_start (1,620,955 samples, 0.03%)</title><rect x="22.3" y="597" width="0.4" height="15.0" fill="rgb(234,137,32)" rx="2" ry="2" />
+<text  x="25.28" y="607.5" ></text>
+</g>
+<g >
+<title>__glibc_morecore (2,082,971 samples, 0.04%)</title><rect x="1109.5" y="165" width="0.6" height="15.0" fill="rgb(253,221,52)" rx="2" ry="2" />
+<text  x="1112.54" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (6,441,284 samples, 0.14%)</title><rect x="121.1" y="261" width="1.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="124.08" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,155,984 samples, 0.09%)</title><rect x="125.4" y="245" width="1.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="128.40" y="255.5" ></text>
+</g>
+<g >
+<title>[unknown] (4,109,076 samples, 0.09%)</title><rect x="155.4" y="197" width="1.1" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="158.44" y="207.5" ></text>
+</g>
+<g >
+<title>[unknown] (14,089,906 samples, 0.30%)</title><rect x="1021.1" y="117" width="3.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1024.10" y="127.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (15,646,797 samples, 0.34%)</title><rect x="1167.1" y="197" width="3.9" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1170.06" y="207.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (11,799,710 samples, 0.25%)</title><rect x="1171.0" y="261" width="3.1" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1174.05" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (3,975,102 samples, 0.09%)</title><rect x="839.1" y="229" width="1.0" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="842.13" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (26,082,572 samples, 0.56%)</title><rect x="861.5" y="245" width="6.7" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="864.53" y="255.5" ></text>
+</g>
+<g >
+<title>[unknown] (2,020,943 samples, 0.04%)</title><rect x="958.5" y="101" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="961.50" y="111.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (2,002,857 samples, 0.04%)</title><rect x="1185.4" y="469" width="0.5" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.36" y="479.5" ></text>
+</g>
+<g >
+<title>[unknown] (9,908,515 samples, 0.21%)</title><rect x="1132.9" y="133" width="2.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1135.91" y="143.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (76,347,837 samples, 1.65%)</title><rect x="400.6" y="453" width="19.4" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="403.57" y="463.5" ></text>
+</g>
+<g >
+<title>__GI___sbrk (1,988,035 samples, 0.04%)</title><rect x="1019.0" y="69" width="0.5" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="1022.04" y="79.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (1,940,993 samples, 0.04%)</title><rect x="628.7" y="357" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="631.71" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (1,862,721,328 samples, 40.20%)</title><rect x="710.0" y="341" width="474.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="712.96" y="351.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,147,000 samples, 0.05%)</title><rect x="132.9" y="229" width="0.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="135.92" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (5,894,122 samples, 0.13%)</title><rect x="98.8" y="341" width="1.5" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="101.78" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (60,283,836 samples, 1.30%)</title><rect x="455.8" y="453" width="15.4" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="458.81" y="463.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (93,950,680 samples, 2.03%)</title><rect x="1065.7" y="149" width="23.9" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1068.70" y="159.5" >_..</text>
+</g>
+<g >
+<title>[unknown] (2,050,915 samples, 0.04%)</title><rect x="1088.6" y="53" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1091.59" y="63.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (26,220,538 samples, 0.57%)</title><rect x="629.2" y="373" width="6.7" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="632.21" y="383.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (1,985,192 samples, 0.04%)</title><rect x="734.4" y="293" width="0.6" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="737.45" y="303.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (4,146,196 samples, 0.09%)</title><rect x="88.1" y="357" width="1.1" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="91.14" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (8,058,117 samples, 0.17%)</title><rect x="928.2" y="197" width="2.0" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="931.19" y="207.5" ></text>
+</g>
+<g >
+<title>_int_malloc (15,646,797 samples, 0.34%)</title><rect x="1167.1" y="181" width="3.9" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1170.06" y="191.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (51,958,512 samples, 1.12%)</title><rect x="281.0" y="469" width="13.2" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="283.99" y="479.5" ></text>
+</g>
+<g >
+<title>checked_request2size (4,030,436 samples, 0.09%)</title><rect x="1110.1" y="197" width="1.0" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1113.07" y="207.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (14,755,796 samples, 0.32%)</title><rect x="52.0" y="437" width="3.8" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="55.01" y="447.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,204,210 samples, 0.09%)</title><rect x="101.9" y="325" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="104.91" y="335.5" ></text>
+</g>
+<g >
+<title>_int_malloc (67,922,227 samples, 1.47%)</title><rect x="1071.8" y="133" width="17.3" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1074.81" y="143.5" ></text>
+</g>
+<g >
+<title>_int_malloc (54,466,426 samples, 1.18%)</title><rect x="944.1" y="101" width="13.9" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="947.12" y="111.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,222,821 samples, 0.09%)</title><rect x="92.4" y="357" width="1.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="95.42" y="367.5" ></text>
+</g>
+<g >
+<title>operator new (96,893,042 samples, 2.09%)</title><rect x="1027.2" y="213" width="24.7" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="1030.24" y="223.5" >o..</text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (217,573,996 samples, 4.70%)</title><rect x="971.8" y="181" width="55.4" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="974.83" y="191.5" >std::..</text>
+</g>
+<g >
+<title>AvlTreeMap::insert (3,005,359,649 samples, 64.86%)</title><rect x="420.0" y="469" width="765.4" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="423.02" y="479.5" >AvlTreeMap::insert</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (14,364,570 samples, 0.31%)</title><rect x="553.9" y="405" width="3.7" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="556.95" y="415.5" ></text>
+</g>
+<g >
+<title>_int_malloc (1,989,736 samples, 0.04%)</title><rect x="1178.1" y="213" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1181.14" y="223.5" ></text>
+</g>
+<g >
+<title>arena_for_chunk (2,017,669 samples, 0.04%)</title><rect x="958.0" y="101" width="0.5" height="15.0" fill="rgb(252,216,51)" rx="2" ry="2" />
+<text  x="960.99" y="111.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (65,277,778 samples, 1.41%)</title><rect x="1121.8" y="165" width="16.7" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1124.84" y="175.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (18,265,041 samples, 0.39%)</title><rect x="704.8" y="325" width="4.7" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="707.81" y="335.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="341" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="351.5" ></text>
+</g>
+<g >
+<title>_int_malloc (2,035,289 samples, 0.04%)</title><rect x="1184.3" y="277" width="0.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1187.33" y="287.5" ></text>
+</g>
+<g >
+<title>__GI___libc_malloc (2,053,499 samples, 0.04%)</title><rect x="1183.8" y="309" width="0.5" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1186.80" y="319.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (281,957,862 samples, 6.09%)</title><rect x="86.0" y="405" width="71.8" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="88.97" y="415.5" >AvlTreeM..</text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (2,049,258 samples, 0.04%)</title><rect x="886.1" y="229" width="0.5" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="889.09" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateRight (4,046,865 samples, 0.09%)</title><rect x="811.0" y="277" width="1.0" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="813.99" y="287.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::balance (6,340,791 samples, 0.14%)</title><rect x="101.4" y="341" width="1.6" height="15.0" fill="rgb(216,52,12)" rx="2" ry="2" />
+<text  x="104.36" y="351.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (2,031,752 samples, 0.04%)</title><rect x="861.0" y="229" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="864.01" y="239.5" ></text>
+</g>
+<g >
+<title>checked_request2size (2,009,615 samples, 0.04%)</title><rect x="1109.0" y="181" width="0.5" height="15.0" fill="rgb(252,219,52)" rx="2" ry="2" />
+<text  x="1112.03" y="191.5" ></text>
+</g>
+<g >
+<title>__pthread_tunables_init (686,223 samples, 0.01%)</title><rect x="22.3" y="533" width="0.2" height="15.0" fill="rgb(217,58,13)" rx="2" ry="2" />
+<text  x="25.28" y="543.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (1,972,681 samples, 0.04%)</title><rect x="683.8" y="325" width="0.5" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="686.81" y="335.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::insert (269,302,144 samples, 5.81%)</title><rect x="89.2" y="389" width="68.6" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="92.20" y="399.5" >AvlTree..</text>
+</g>
+<g >
+<title>[unknown] (2,096,318 samples, 0.05%)</title><rect x="153.9" y="181" width="0.6" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="156.92" y="191.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (154,498,429 samples, 3.33%)</title><rect x="1052.9" y="213" width="39.4" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="1055.94" y="223.5" >std..</text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="421" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="431.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (8,421,797 samples, 0.18%)</title><rect x="37.0" y="453" width="2.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="39.96" y="463.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (6,304,928 samples, 0.14%)</title><rect x="104.6" y="309" width="1.6" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="107.61" y="319.5" ></text>
+</g>
+<g >
+<title>_int_malloc (5,934,307 samples, 0.13%)</title><rect x="1176.1" y="197" width="1.5" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
+<text  x="1179.13" y="207.5" ></text>
+</g>
+<g >
+<title>_dl_lookup_symbol_x (934,732 samples, 0.02%)</title><rect x="22.5" y="501" width="0.2" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="25.46" y="511.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (4,096,689 samples, 0.09%)</title><rect x="649.0" y="357" width="1.1" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="652.05" y="367.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::bfactor (18,287,800 samples, 0.39%)</title><rect x="624.5" y="373" width="4.7" height="15.0" fill="rgb(241,169,40)" rx="2" ry="2" />
+<text  x="627.55" y="383.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (20,071,230 samples, 0.43%)</title><rect x="1174.1" y="245" width="5.1" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="1177.05" y="255.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::rotateRight (1,965,352 samples, 0.04%)</title><rect x="921.0" y="213" width="0.5" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="924.02" y="223.5" ></text>
+</g>
+<g >
+<title>[unknown] (1,944,523 samples, 0.04%)</title><rect x="1158.6" y="149" width="0.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1161.60" y="159.5" ></text>
+</g>
+<g >
+<title>__brk (2,082,971 samples, 0.04%)</title><rect x="1109.5" y="133" width="0.6" height="15.0" fill="rgb(225,94,22)" rx="2" ry="2" />
+<text  x="1112.54" y="143.5" ></text>
+</g>
+<g >
+<title>malloc@plt (3,927,660 samples, 0.08%)</title><rect x="1149.6" y="229" width="1.0" height="15.0" fill="rgb(246,192,46)" rx="2" ry="2" />
+<text  x="1152.57" y="239.5" ></text>
+</g>
+<g >
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (1,834,987 samples, 0.04%)</title><rect x="154.5" y="229" width="0.4" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="157.46" y="239.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (24,060,167 samples, 0.52%)</title><rect x="832.5" y="261" width="6.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="835.50" y="271.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::fixHeight (4,224,303 samples, 0.09%)</title><rect x="93.5" y="357" width="1.1" height="15.0" fill="rgb(208,14,3)" rx="2" ry="2" />
+<text  x="96.49" y="367.5" ></text>
+</g>
+<g >
+<title>GenBalancedRec (4,169,808 samples, 0.09%)</title><rect x="1185.9" y="453" width="1.0" height="15.0" fill="rgb(244,181,43)" rx="2" ry="2" />
+<text  x="1188.87" y="463.5" ></text>
+</g>
+<g >
+<title>AvlTreeMap::height (10,577,682 samples, 0.23%)</title><rect x="83.3" y="373" width="2.7" height="15.0" fill="rgb(213,40,9)" rx="2" ry="2" />
+<text  x="86.28" y="383.5" ></text>
+</g>
+</g>
+</svg>
