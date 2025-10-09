@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BENCH=${BENCH:-./build/bench_find}
+BENCH=${BENCH:-./build/bench_remove}
 BENCH_FILTER=${BENCH_FILTER:-BM_.*}
 CPU=${CPU:-2}
 MIN_TIME=${BENCH_MIN_TIME:-1s}
@@ -12,10 +12,9 @@ OUT_DIR=${OUT_DIR:-flame_out}
 DATA_DIR=${DATA_DIR:-$OUT_DIR/data}
 SVG_DIR=${SVG_DIR:-$OUT_DIR/svg}
 
-PERF_FREQ=${PERF_FREQ:-99}
+PERF_FREQ=${PERF_FREQ:-1000}
 PERF_EVENT=${PERF_EVENT:-cycles:u}
-CALLGRAPH=${CALLGRAPH:-fp}
-
+CALLGRAPH=${CALLGRAPH:-dwarf}
 # ---- locate FlameGraph robustly (handles sudo) ----
 find_fg_dir() {
   # 1) explicit env
