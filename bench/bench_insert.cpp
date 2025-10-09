@@ -52,9 +52,6 @@ static void BenchInsertTemplate(benchmark::State& state,
         state.PauseTiming();
         benchmark::ClobberMemory();
     }
-    state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
-    state.SetBytesProcessed(static_cast<int64_t>(N) * (sizeof(int) + payload.size()) * state.iterations());
-
     DumpLatenciesCsv(tag, N, lat);
 
     state.SetLabel(std::string("N=") + std::to_string(N));
@@ -82,6 +79,6 @@ static void BM_Insert_Worst(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Insert_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<16);
-BENCHMARK(BM_Insert_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
-BENCHMARK(BM_Insert_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<16);
+BENCHMARK(BM_Insert_Best)   ->RangeMultiplier(2)->Range(1<<8, 1<<20);
+BENCHMARK(BM_Insert_Average)->RangeMultiplier(2)->Range(1<<8, 1<<20);
+BENCHMARK(BM_Insert_Worst)  ->RangeMultiplier(2)->Range(1<<8, 1<<20);

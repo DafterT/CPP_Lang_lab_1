@@ -63,10 +63,6 @@ static void BenchFindTemplate(benchmark::State& state,
         benchmark::ClobberMemory();
     }
 
-    state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
-    state.SetBytesProcessed(static_cast<int64_t>(N) * sizeof(int) * state.iterations());
-
-
     DumpLatenciesCsv(tag, N, lat);
 
     state.SetLabel(std::string("N=") + std::to_string(N));
@@ -83,4 +79,4 @@ static void BM_Find_Average(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Find_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
+BENCHMARK(BM_Find_Average)->RangeMultiplier(2)->Range(1<<8, 1<<20);

@@ -63,9 +63,6 @@ static void BenchRemoveTemplate(benchmark::State& state,
         benchmark::ClobberMemory();
     }
 
-    state.SetItemsProcessed(static_cast<int64_t>(N) * state.iterations());
-    state.SetBytesProcessed(static_cast<int64_t>(N) * sizeof(int) * state.iterations());
-
     DumpLatenciesCsv(label, N, lat);
 
     state.SetLabel(std::string(label) + " N=" + std::to_string(N));
@@ -88,4 +85,4 @@ static void BM_Remove_Average(benchmark::State& state) {
 
 // ------------------------- Регистрация и параметры ---------------------------
 
-BENCHMARK(BM_Remove_Average)->RangeMultiplier(2)->Range(1<<8, 1<<16);
+BENCHMARK(BM_Remove_Average)->RangeMultiplier(2)->Range(1<<8, 1<<20);
