@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field  # NEW: field
 from pathlib import Path
 import re
 from typing import Dict, Iterable, Tuple
@@ -41,6 +41,7 @@ class RunningSummary:
     count: int = 0
     min_val: float = math.inf
     max_val: float = -math.inf
+    median_vals: list[float] = field(default_factory=list) 
 
     def ingest(self, samples: np.ndarray) -> None:
         if samples.size == 0:
@@ -53,12 +54,19 @@ class RunningSummary:
             self.min_val = sample_min
         if sample_max > self.max_val:
             self.max_val = sample_max
+        self.median_vals.append(float(np.median(samples)))
 
     @property
     def mean(self) -> float:
         if self.count == 0:
             return math.nan
         return self.total / self.count
+
+    @property
+    def median(self) -> float: 
+        if not self.median_vals:
+            return math.nan
+        return float(np.median(self.median_vals))
 
 
 def parse_args() -> argparse.Namespace:
@@ -280,6 +288,7 @@ def plot_scenario_summaries(
         mins = [stat.min_val for _, stat in items]
         maxs = [stat.max_val for _, stat in items]
         means = [stat.mean for _, stat in items]
+        medians = [stat.median for _, stat in items]  # NEW: collect medians
 
         label = scenario_labels.get(scenario, scenario.replace("_", " "))
         scenario_folder = out_dir / _sanitize_folder_name(scenario)
@@ -323,6 +332,13 @@ def plot_scenario_summaries(
         )
         _plot_metric_curve(
             sizes, maxs, "max latency", f"{label} — max", metric_dir / "max" / "plot.png"
+        )
+        _plot_metric_curve(
+            sizes,
+            medians,
+            "median latency",
+            f"{label} — median",
+            metric_dir / "median" / "plot.png",
         )
         print(f"[ok] individual charts -> {metric_dir}")
 
