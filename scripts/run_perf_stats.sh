@@ -4,7 +4,7 @@ set -euo pipefail
 BENCH=${BENCH:-./build/bench_insert}
 BENCH_FILTER=${BENCH_FILTER:-BM_.*}   # какие тесты запускать
 CPU=${CPU:-2}                                 # пин на ядро (оставь пустым, чтобы не пиновать)
-MIN_TIME=${BENCH_MIN_TIME:-2s}
+MIN_TIME=${BENCH_MIN_TIME:-1s}
 REPS=${BENCH_REPS:-1}                         # repetitions для Google Benchmark
 PERF_REPS=${PERF_REPS:-1}                     # -r для perf stat (среднее по нескольким прогонам)
 SLEEP_BETWEEN=${SLEEP_BETWEEN:-0.1}

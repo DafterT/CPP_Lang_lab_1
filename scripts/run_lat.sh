@@ -10,7 +10,7 @@ LAT_DIR=${LAT_DIR:-$OUT_DIR/lat}             # куда класть CSV с ла
 JSON_DIR=${JSON_DIR:-$OUT_DIR/json}          # куда класть JSON от GB
 
 SAMPLE_EVERY=${BENCH_SAMPLE_EVERY:-1}        # 1=каждую вставку (увеличь до 4/8 если тяжко)
-MIN_TIME=${BENCH_MIN_TIME:-2s}               # например 300ms..1s
+MIN_TIME=${BENCH_MIN_TIME:-1s}               # например 300ms..1s
 REPS=${BENCH_REPS:-1}                        # повторы
 SLEEP_BETWEEN=${SLEEP_BETWEEN:-0.1}          # пауза между кейсами
 
