@@ -1,6 +1,6 @@
 <?xml version="1.0" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg version="1.1" width="1200" height="470" onload="init(evt)" viewBox="0 0 1200 470" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<svg version="1.1" width="1200" height="310" onload="init(evt)" viewBox="0 0 1200 310" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <!-- Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples. -->
 <!-- NOTES:  -->
 <defs>
@@ -422,357 +422,349 @@
 	}
 ]]>
 </script>
-<rect x="0.0" y="0" width="1200.0" height="470.0" fill="url(#background)"  />
+<rect x="0.0" y="0" width="1200.0" height="310.0" fill="url(#background)"  />
 <text id="title" x="600.00" y="24" >BM_Find_Average/512</text>
-<text id="details" x="10.00" y="453" > </text>
+<text id="details" x="10.00" y="293" > </text>
 <text id="unzoom" x="10.00" y="24" class="hide">Reset Zoom</text>
 <text id="search" x="1090.00" y="24" >Search</text>
 <text id="ignorecase" x="1174.00" y="24" >ic</text>
-<text id="matched" x="1090.00" y="453" > </text>
+<text id="matched" x="1090.00" y="293" > </text>
 <g id="frames">
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="213" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="223.5" ></text>
+<title>elf_dynamic_do_Rela (961,450 samples, 0.03%)</title><rect x="17.6" y="133" width="0.3" height="15.0" fill="rgb(207,10,2)" rx="2" ry="2" />
+<text  x="20.60" y="143.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (4,417,147 samples, 0.13%)</title><rect x="10.0" y="373" width="1.5" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
-<text  x="13.00" y="383.5" ></text>
+<title>benchmark::internal::ThreadTimer::StopTimer (41,951,870 samples, 1.19%)</title><rect x="1149.4" y="117" width="14.0" height="15.0" fill="rgb(207,13,3)" rx="2" ry="2" />
+<text  x="1152.43" y="127.5" ></text>
 </g>
 <g >
-<title>[libstdc++.so.6.0.33] (679,332 samples, 0.02%)</title><rect x="16.9" y="277" width="0.3" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
-<text  x="19.93" y="287.5" ></text>
+<title>std::_Vector_base&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt;, std::allocator&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt; &gt; &gt;::_Vector_base (2,225,963 samples, 0.06%)</title><rect x="1163.4" y="101" width="0.8" height="15.0" fill="rgb(249,203,48)" rx="2" ry="2" />
+<text  x="1166.44" y="111.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="229" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="239.5" ></text>
+<title>_dl_lookup_symbol_x (961,450 samples, 0.03%)</title><rect x="17.6" y="85" width="0.3" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="20.60" y="95.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="181" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="191.5" ></text>
+<title>_dl_start_user (698,797 samples, 0.02%)</title><rect x="17.4" y="229" width="0.2" height="15.0" fill="rgb(236,145,34)" rx="2" ry="2" />
+<text  x="20.37" y="239.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="197" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="207.5" ></text>
+<title>benchmark::internal::PerfCountersMeasurement::Start (2,218,701 samples, 0.06%)</title><rect x="1164.2" y="117" width="0.7" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<text  x="1167.18" y="127.5" ></text>
 </g>
 <g >
-<title>std::locale::locale (679,332 samples, 0.02%)</title><rect x="16.9" y="293" width="0.3" height="15.0" fill="rgb(214,44,10)" rx="2" ry="2" />
-<text  x="19.93" y="303.5" ></text>
+<title>AvlTreeMap::insert (2,222,906 samples, 0.06%)</title><rect x="1145.0" y="133" width="0.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1148.00" y="143.5" ></text>
 </g>
 <g >
-<title>__GI___clock_gettime (11,032,186 samples, 0.32%)</title><rect x="1154.0" y="229" width="3.8" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
-<text  x="1157.04" y="239.5" ></text>
+<title>std::basic_ostream&lt;char, std::char_traits&lt;char&gt; &gt;&amp; std::operator&lt;&lt; &lt;std::char_traits&lt;char&gt; &gt; (949,513 samples, 0.03%)</title><rect x="17.9" y="181" width="0.3" height="15.0" fill="rgb(235,139,33)" rx="2" ry="2" />
+<text  x="20.92" y="191.5" ></text>
 </g>
 <g >
-<title>clock_gettime@plt (2,195,124 samples, 0.06%)</title><rect x="1157.8" y="229" width="0.8" height="15.0" fill="rgb(229,112,27)" rx="2" ry="2" />
-<text  x="1160.83" y="239.5" ></text>
+<title>std::locale::_Impl::_Impl (698,797 samples, 0.02%)</title><rect x="17.4" y="101" width="0.2" height="15.0" fill="rgb(225,92,22)" rx="2" ry="2" />
+<text  x="20.37" y="111.5" ></text>
 </g>
 <g >
-<title>elf_dynamic_do_Rela (921,284 samples, 0.03%)</title><rect x="17.2" y="293" width="0.3" height="15.0" fill="rgb(207,10,2)" rx="2" ry="2" />
-<text  x="20.16" y="303.5" ></text>
+<title>__GI___clock_gettime (10,935,054 samples, 0.31%)</title><rect x="1151.7" y="69" width="3.6" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
+<text  x="1154.66" y="79.5" ></text>
 </g>
 <g >
-<title>benchmark::ThreadCPUUsage (8,949,481 samples, 0.26%)</title><rect x="1163.1" y="245" width="3.1" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
-<text  x="1166.15" y="255.5" ></text>
+<title>_dl_init (698,797 samples, 0.02%)</title><rect x="17.4" y="213" width="0.2" height="15.0" fill="rgb(225,96,23)" rx="2" ry="2" />
+<text  x="20.37" y="223.5" ></text>
 </g>
 <g >
-<title>benchmark::State::PauseTiming (31,079,035 samples, 0.90%)</title><rect x="1147.9" y="293" width="10.7" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
-<text  x="1150.91" y="303.5" ></text>
+<title>benchmark::ChronoClockNow (17,718,049 samples, 0.50%)</title><rect x="1165.7" y="101" width="5.9" height="15.0" fill="rgb(244,182,43)" rx="2" ry="2" />
+<text  x="1168.67" y="111.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (4,417,147 samples, 0.13%)</title><rect x="10.0" y="357" width="1.5" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
-<text  x="13.00" y="367.5" ></text>
+<title>elf_machine_rela (961,450 samples, 0.03%)</title><rect x="17.6" y="117" width="0.3" height="15.0" fill="rgb(230,117,28)" rx="2" ry="2" />
+<text  x="20.60" y="127.5" ></text>
 </g>
 <g >
-<title>void BenchFindTemplate&lt;BM_Find_Average (3,412,106,806 samples, 99.34%)</title><rect x="17.8" y="309" width="1172.2" height="15.0" fill="rgb(225,93,22)" rx="2" ry="2" />
-<text  x="20.80" y="319.5" >void BenchFindTemplate&lt;BM_Find_Average</text>
+<title>std::_Vector_base&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt;, std::allocator&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt; &gt; &gt;::_Vector_impl::_Vector_impl (2,225,963 samples, 0.06%)</title><rect x="1163.4" y="85" width="0.8" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
+<text  x="1166.44" y="95.5" ></text>
 </g>
 <g >
-<title>benchmark::ThreadCPUUsage (2,231,471 samples, 0.06%)</title><rect x="1165.5" y="229" width="0.7" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
-<text  x="1168.46" y="239.5" ></text>
+<title>_dl_relocate_object (961,450 samples, 0.03%)</title><rect x="17.6" y="149" width="0.3" height="15.0" fill="rgb(231,120,28)" rx="2" ry="2" />
+<text  x="20.60" y="159.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::BenchmarkRunner::DoOneRepetition (3,412,106,806 samples, 99.34%)</title><rect x="17.8" y="373" width="1172.2" height="15.0" fill="rgb(212,33,8)" rx="2" ry="2" />
-<text  x="20.80" y="383.5" >benchmark::internal::BenchmarkRunner::DoOneRepetition</text>
+<title>benchmark::ThreadCPUUsage (4,395,742 samples, 0.12%)</title><rect x="1171.6" y="85" width="1.5" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
+<text  x="1174.58" y="95.5" ></text>
 </g>
 <g >
-<title>benchmark::ChronoClockNow (6,701,233 samples, 0.20%)</title><rect x="1151.0" y="261" width="2.3" height="15.0" fill="rgb(244,182,43)" rx="2" ry="2" />
-<text  x="1153.97" y="271.5" ></text>
+<title>__memcpy_evex_unaligned_erms (211,915,785 samples, 6.00%)</title><rect x="1015.1" y="69" width="70.8" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1018.12" y="79.5" >__memcp..</text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="149" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="159.5" ></text>
+<title>benchmark::internal::BenchmarkRunner::DoOneRepetition (3,509,102,707 samples, 99.30%)</title><rect x="18.2" y="213" width="1171.8" height="15.0" fill="rgb(212,33,8)" rx="2" ry="2" />
+<text  x="21.24" y="223.5" >benchmark::internal::BenchmarkRunner::DoOneRepetition</text>
 </g>
 <g >
-<title>benchmark::internal::ThreadTimer::StartTimer (17,778,191 samples, 0.52%)</title><rect x="1160.1" y="277" width="6.1" height="15.0" fill="rgb(236,142,34)" rx="2" ry="2" />
-<text  x="1163.12" y="287.5" ></text>
+<title>all (3,533,775,593 samples, 100%)</title><rect x="10.0" y="261" width="1180.0" height="15.0" fill="rgb(213,39,9)" rx="2" ry="2" />
+<text  x="13.00" y="271.5" ></text>
 </g>
 <g >
-<title>std::vector&lt;int, std::allocator&lt;int&gt; &gt;::size (69,207,334 samples, 2.01%)</title><rect x="1166.2" y="293" width="23.8" height="15.0" fill="rgb(211,32,7)" rx="2" ry="2" />
-<text  x="1169.22" y="303.5" >s..</text>
+<title>std::vector&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt;, std::allocator&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt; &gt; &gt;::vector (2,225,963 samples, 0.06%)</title><rect x="1163.4" y="117" width="0.8" height="15.0" fill="rgb(250,209,50)" rx="2" ry="2" />
+<text  x="1166.44" y="127.5" ></text>
 </g>
 <g >
-<title>dl_main (921,284 samples, 0.03%)</title><rect x="17.2" y="325" width="0.3" height="15.0" fill="rgb(236,145,34)" rx="2" ry="2" />
-<text  x="20.16" y="335.5" ></text>
+<title>benchmark::ThreadCPUUsage (2,230,299 samples, 0.06%)</title><rect x="1160.5" y="69" width="0.7" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
+<text  x="1163.48" y="79.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::ThreadTimer::StopTimer (24,397,742 samples, 0.71%)</title><rect x="1150.2" y="277" width="8.4" height="15.0" fill="rgb(207,13,3)" rx="2" ry="2" />
-<text  x="1153.20" y="287.5" ></text>
+<title>benchmark::internal::ThreadTimer::ReadCpuTimerOfChoice (17,717,062 samples, 0.50%)</title><rect x="1155.3" y="101" width="5.9" height="15.0" fill="rgb(205,3,0)" rx="2" ry="2" />
+<text  x="1158.31" y="111.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (15,740,785 samples, 0.46%)</title><rect x="11.5" y="373" width="5.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
-<text  x="14.52" y="383.5" ></text>
+<title>call_init (698,797 samples, 0.02%)</title><rect x="17.4" y="181" width="0.2" height="15.0" fill="rgb(221,77,18)" rx="2" ry="2" />
+<text  x="20.37" y="191.5" ></text>
 </g>
 <g >
-<title>[[vdso]] (4,466,900 samples, 0.13%)</title><rect x="1151.7" y="213" width="1.6" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
-<text  x="1154.74" y="223.5" ></text>
+<title>benchmark::BenchmarkReporter::PrintBasicContext (949,513 samples, 0.03%)</title><rect x="17.9" y="197" width="0.3" height="15.0" fill="rgb(250,210,50)" rx="2" ry="2" />
+<text  x="20.92" y="207.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::find (3,122,253,310 samples, 90.90%)</title><rect x="72.7" y="293" width="1072.6" height="15.0" fill="rgb(209,18,4)" rx="2" ry="2" />
-<text  x="75.66" y="303.5" >AvlTreeMap::find</text>
+<title>__vdso_clock_gettime (2,075,173 samples, 0.06%)</title><rect x="1154.6" y="53" width="0.7" height="15.0" fill="rgb(254,226,54)" rx="2" ry="2" />
+<text  x="1157.62" y="63.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::node::node (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="133" width="0.3" height="15.0" fill="rgb(251,213,51)" rx="2" ry="2" />
-<text  x="1148.28" y="143.5" ></text>
+<title>double const&amp; std::max&lt;double&gt; (6,619,356 samples, 0.19%)</title><rect x="1161.2" y="101" width="2.2" height="15.0" fill="rgb(209,21,5)" rx="2" ry="2" />
+<text  x="1164.23" y="111.5" ></text>
 </g>
 <g >
-<title>[unknown] (4,395,232 samples, 0.13%)</title><rect x="1156.3" y="197" width="1.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
-<text  x="1159.32" y="207.5" ></text>
+<title>[[vdso]] (8,859,881 samples, 0.25%)</title><rect x="1151.7" y="53" width="2.9" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1154.66" y="63.5" ></text>
 </g>
 <g >
-<title>benchmark::ChronoClockNow (8,828,710 samples, 0.26%)</title><rect x="1160.1" y="261" width="3.0" height="15.0" fill="rgb(244,182,43)" rx="2" ry="2" />
-<text  x="1163.12" y="271.5" ></text>
+<title>std::_Vector_base&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt;, std::allocator&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, double&gt; &gt; &gt;::_Vector_impl_data::_Vector_impl_data (2,225,963 samples, 0.06%)</title><rect x="1163.4" y="69" width="0.8" height="15.0" fill="rgb(245,186,44)" rx="2" ry="2" />
+<text  x="1166.44" y="79.5" ></text>
 </g>
 <g >
-<title>[[vdso]] (15,740,785 samples, 0.46%)</title><rect x="11.5" y="357" width="5.4" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
-<text  x="14.52" y="367.5" ></text>
+<title>benchmark::ChronoClockNow (13,154,300 samples, 0.37%)</title><rect x="1150.9" y="101" width="4.4" height="15.0" fill="rgb(244,182,43)" rx="2" ry="2" />
+<text  x="1153.92" y="111.5" ></text>
 </g>
 <g >
-<title>__GI___libc_malloc (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="53" width="0.3" height="15.0" fill="rgb(219,68,16)" rx="2" ry="2" />
-<text  x="1148.28" y="63.5" ></text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (13,208,447 samples, 0.37%)</title><rect x="13.0" y="213" width="4.4" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="15.96" y="223.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::ThreadTimer::ReadCpuTimerOfChoice (15,461,165 samples, 0.45%)</title><rect x="1153.3" y="261" width="5.3" height="15.0" fill="rgb(205,3,0)" rx="2" ry="2" />
-<text  x="1156.27" y="271.5" ></text>
+<title>benchmark::ThreadCPUUsage (17,717,062 samples, 0.50%)</title><rect x="1155.3" y="85" width="5.9" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
+<text  x="1158.31" y="95.5" ></text>
 </g>
 <g >
-<title>[[vdso]] (6,629,767 samples, 0.19%)</title><rect x="1155.6" y="213" width="2.2" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
-<text  x="1158.55" y="223.5" ></text>
+<title>benchmark::internal::BenchmarkInstance::Run (3,509,102,707 samples, 99.30%)</title><rect x="18.2" y="165" width="1171.8" height="15.0" fill="rgb(228,110,26)" rx="2" ry="2" />
+<text  x="21.24" y="175.5" >benchmark::internal::BenchmarkInstance::Run</text>
 </g>
 <g >
-<title>_dl_relocate_object (921,284 samples, 0.03%)</title><rect x="17.2" y="309" width="0.3" height="15.0" fill="rgb(231,120,28)" rx="2" ry="2" />
-<text  x="20.16" y="319.5" ></text>
+<title>memcpy@plt (177,037,491 samples, 5.01%)</title><rect x="1085.9" y="69" width="59.1" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
+<text  x="1088.89" y="79.5" >memcpy..</text>
 </g>
 <g >
-<title>call_init (679,332 samples, 0.02%)</title><rect x="16.9" y="357" width="0.3" height="15.0" fill="rgb(221,77,18)" rx="2" ry="2" />
-<text  x="19.93" y="367.5" ></text>
+<title>resolve_map (961,450 samples, 0.03%)</title><rect x="17.6" y="101" width="0.3" height="15.0" fill="rgb(234,135,32)" rx="2" ry="2" />
+<text  x="20.60" y="111.5" ></text>
 </g>
 <g >
-<title>operator new (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="69" width="0.3" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
-<text  x="1148.28" y="79.5" ></text>
+<title>std::vector&lt;int, std::allocator&lt;int&gt; &gt;::size (50,756,611 samples, 1.44%)</title><rect x="1173.1" y="133" width="16.9" height="15.0" fill="rgb(211,32,7)" rx="2" ry="2" />
+<text  x="1176.05" y="143.5" ></text>
 </g>
 <g >
-<title>memcpy@plt (177,751,850 samples, 5.17%)</title><rect x="1084.2" y="229" width="61.1" height="15.0" fill="rgb(224,88,21)" rx="2" ry="2" />
-<text  x="1087.22" y="239.5" >memcpy..</text>
+<title>std::basic_ostream&lt;char, std::char_traits&lt;char&gt; &gt;&amp; std::__ostream_insert&lt;char, std::char_traits&lt;char&gt; &gt; (949,513 samples, 0.03%)</title><rect x="17.9" y="165" width="0.3" height="15.0" fill="rgb(220,73,17)" rx="2" ry="2" />
+<text  x="20.92" y="175.5" ></text>
 </g>
 <g >
-<title>_int_malloc (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="37" width="0.3" height="15.0" fill="rgb(215,47,11)" rx="2" ry="2" />
-<text  x="1148.28" y="47.5" ></text>
+<title>std::ctype&lt;wchar_t&gt;::_M_initialize_ctype (698,797 samples, 0.02%)</title><rect x="17.4" y="85" width="0.2" height="15.0" fill="rgb(213,36,8)" rx="2" ry="2" />
+<text  x="20.37" y="95.5" ></text>
 </g>
 <g >
-<title>do_lookup_x (460,642 samples, 0.01%)</title><rect x="17.3" y="229" width="0.2" height="15.0" fill="rgb(245,187,44)" rx="2" ry="2" />
-<text  x="20.32" y="239.5" ></text>
+<title>benchmark::ThreadCPUUsage (2,168,561 samples, 0.06%)</title><rect x="1171.6" y="69" width="0.7" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
+<text  x="1174.58" y="79.5" ></text>
 </g>
 <g >
-<title>_dl_init (679,332 samples, 0.02%)</title><rect x="16.9" y="373" width="0.3" height="15.0" fill="rgb(225,96,23)" rx="2" ry="2" />
-<text  x="19.93" y="383.5" ></text>
+<title>__GI___clock_gettime (15,489,485 samples, 0.44%)</title><rect x="1165.7" y="69" width="5.1" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
+<text  x="1168.67" y="79.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="117" width="0.3" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
-<text  x="1148.28" y="127.5" ></text>
+<title>[[vdso]] (15,489,485 samples, 0.44%)</title><rect x="1165.7" y="53" width="5.1" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1168.67" y="63.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="165" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="175.5" ></text>
+<title>[unknown] (13,208,447 samples, 0.37%)</title><rect x="13.0" y="229" width="4.4" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="15.96" y="239.5" ></text>
 </g>
 <g >
-<title>_dl_start (921,284 samples, 0.03%)</title><rect x="17.2" y="373" width="0.3" height="15.0" fill="rgb(237,151,36)" rx="2" ry="2" />
-<text  x="20.16" y="383.5" ></text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (8,854,679 samples, 0.25%)</title><rect x="10.0" y="197" width="3.0" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="13.00" y="207.5" ></text>
 </g>
 <g >
-<title>call_init (679,332 samples, 0.02%)</title><rect x="16.9" y="341" width="0.3" height="15.0" fill="rgb(221,77,18)" rx="2" ry="2" />
-<text  x="19.93" y="351.5" ></text>
+<title>bench_find (3,533,775,593 samples, 100.00%)</title><rect x="10.0" y="245" width="1180.0" height="15.0" fill="rgb(248,200,47)" rx="2" ry="2" />
+<text  x="13.00" y="255.5" >bench_find</text>
 </g>
 <g >
-<title>std::__cxx11::numpunct&lt;char&gt;::_M_initialize_numpunct (679,332 samples, 0.02%)</title><rect x="16.9" y="245" width="0.3" height="15.0" fill="rgb(239,158,37)" rx="2" ry="2" />
-<text  x="19.93" y="255.5" ></text>
+<title>benchmark::internal::ThreadTimer::StartTimer (24,340,453 samples, 0.69%)</title><rect x="1164.9" y="117" width="8.2" height="15.0" fill="rgb(236,142,34)" rx="2" ry="2" />
+<text  x="1167.92" y="127.5" ></text>
 </g>
 <g >
-<title>elf_machine_rela (921,284 samples, 0.03%)</title><rect x="17.2" y="277" width="0.3" height="15.0" fill="rgb(230,117,28)" rx="2" ry="2" />
-<text  x="20.16" y="287.5" ></text>
+<title>[libstdc++.so.6.0.33] (698,797 samples, 0.02%)</title><rect x="17.4" y="165" width="0.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="20.37" y="175.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="245" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="255.5" ></text>
+<title>_dl_start_final (961,450 samples, 0.03%)</title><rect x="17.6" y="197" width="0.3" height="15.0" fill="rgb(252,216,51)" rx="2" ry="2" />
+<text  x="20.60" y="207.5" ></text>
 </g>
 <g >
-<title>std::ios_base_library_init (679,332 samples, 0.02%)</title><rect x="16.9" y="309" width="0.3" height="15.0" fill="rgb(235,138,33)" rx="2" ry="2" />
-<text  x="19.93" y="319.5" ></text>
+<title>_start (961,450 samples, 0.03%)</title><rect x="17.6" y="229" width="0.3" height="15.0" fill="rgb(245,185,44)" rx="2" ry="2" />
+<text  x="20.60" y="239.5" ></text>
 </g>
 <g >
-<title>resolve_map (921,284 samples, 0.03%)</title><rect x="17.2" y="261" width="0.3" height="15.0" fill="rgb(234,135,32)" rx="2" ry="2" />
-<text  x="20.16" y="271.5" ></text>
+<title>_dl_sysdep_start (961,450 samples, 0.03%)</title><rect x="17.6" y="181" width="0.3" height="15.0" fill="rgb(234,137,32)" rx="2" ry="2" />
+<text  x="20.60" y="191.5" ></text>
 </g>
 <g >
-<title>std::chrono::_V2::steady_clock::now (6,701,233 samples, 0.20%)</title><rect x="1151.0" y="245" width="2.3" height="15.0" fill="rgb(249,203,48)" rx="2" ry="2" />
-<text  x="1153.97" y="255.5" ></text>
+<title>AvlTreeMap::insert (2,222,906 samples, 0.06%)</title><rect x="1145.0" y="117" width="0.7" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
+<text  x="1148.00" y="127.5" ></text>
 </g>
 <g >
-<title>_dl_sysdep_start (921,284 samples, 0.03%)</title><rect x="17.2" y="341" width="0.3" height="15.0" fill="rgb(234,137,32)" rx="2" ry="2" />
-<text  x="20.16" y="351.5" ></text>
+<title>std::chrono::_V2::steady_clock::now (17,718,049 samples, 0.50%)</title><rect x="1165.7" y="85" width="5.9" height="15.0" fill="rgb(249,203,48)" rx="2" ry="2" />
+<text  x="1168.67" y="95.5" ></text>
 </g>
 <g >
-<title>_start (921,284 samples, 0.03%)</title><rect x="17.2" y="389" width="0.3" height="15.0" fill="rgb(245,185,44)" rx="2" ry="2" />
-<text  x="20.16" y="399.5" ></text>
+<title>_dl_start (961,450 samples, 0.03%)</title><rect x="17.6" y="213" width="0.3" height="15.0" fill="rgb(237,151,36)" rx="2" ry="2" />
+<text  x="20.60" y="223.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::BenchmarkRunner::DoNIterations (3,412,106,806 samples, 99.34%)</title><rect x="17.8" y="357" width="1172.2" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
-<text  x="20.80" y="367.5" >benchmark::internal::BenchmarkRunner::DoNIterations</text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (1,170,575,376 samples, 33.13%)</title><rect x="754.1" y="117" width="390.9" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="757.13" y="127.5" >std::__cxx11::basic_string&lt;char, std::char_traits&lt;cha..</text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (1,078,102,613 samples, 31.39%)</title><rect x="774.9" y="277" width="370.4" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
-<text  x="777.91" y="287.5" >std::__cxx11::basic_string&lt;char, std::char_traits&lt;..</text>
+<title>[unknown] (4,452,531 samples, 0.13%)</title><rect x="1159.0" y="37" width="1.5" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="1162.00" y="47.5" ></text>
 </g>
 <g >
-<title>benchmark::ConsoleReporter::ReportContext (954,551 samples, 0.03%)</title><rect x="17.5" y="373" width="0.3" height="15.0" fill="rgb(235,142,33)" rx="2" ry="2" />
-<text  x="20.47" y="383.5" ></text>
+<title>_dl_new_hash (480,725 samples, 0.01%)</title><rect x="17.8" y="69" width="0.1" height="15.0" fill="rgb(233,132,31)" rx="2" ry="2" />
+<text  x="20.76" y="79.5" ></text>
 </g>
 <g >
-<title>benchmark::ThreadCPUUsage (15,461,165 samples, 0.45%)</title><rect x="1153.3" y="245" width="5.3" height="15.0" fill="rgb(237,148,35)" rx="2" ry="2" />
-<text  x="1156.27" y="255.5" ></text>
+<title>call_init (698,797 samples, 0.02%)</title><rect x="17.4" y="197" width="0.2" height="15.0" fill="rgb(221,77,18)" rx="2" ry="2" />
+<text  x="20.37" y="207.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="85" width="0.3" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
-<text  x="1148.28" y="95.5" ></text>
+<title>benchmark::State::ResumeTiming (26,559,154 samples, 0.75%)</title><rect x="1164.2" y="133" width="8.9" height="15.0" fill="rgb(218,61,14)" rx="2" ry="2" />
+<text  x="1167.18" y="143.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="101" width="0.3" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
-<text  x="1148.28" y="111.5" ></text>
+<title>__GI__IO_fflush (949,513 samples, 0.03%)</title><rect x="17.9" y="149" width="0.3" height="15.0" fill="rgb(246,193,46)" rx="2" ry="2" />
+<text  x="20.92" y="159.5" ></text>
 </g>
 <g >
-<title>__GI___clock_gettime (6,640,472 samples, 0.19%)</title><rect x="1160.9" y="229" width="2.2" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
-<text  x="1163.87" y="239.5" ></text>
+<title>benchmark::internal::(anonymous namespace)::RunBenchmarks (3,510,052,220 samples, 99.33%)</title><rect x="17.9" y="229" width="1172.1" height="15.0" fill="rgb(214,43,10)" rx="2" ry="2" />
+<text  x="20.92" y="239.5" >benchmark::internal::(anonymous namespace)::RunBenchmarks</text>
 </g>
 <g >
-<title>benchmark::internal::(anonymous namespace)::RunBenchmarks (3,413,061,357 samples, 99.37%)</title><rect x="17.5" y="389" width="1172.5" height="15.0" fill="rgb(214,43,10)" rx="2" ry="2" />
-<text  x="20.47" y="399.5" >benchmark::internal::(anonymous namespace)::RunBenchmarks</text>
+<title>[unknown] (13,208,447 samples, 0.37%)</title><rect x="13.0" y="181" width="4.4" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
+<text  x="15.96" y="191.5" ></text>
 </g>
 <g >
-<title>[unknown] (15,740,785 samples, 0.46%)</title><rect x="11.5" y="389" width="5.4" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
-<text  x="14.52" y="399.5" ></text>
+<title>__GI___clock_gettime (11,069,854 samples, 0.31%)</title><rect x="1156.8" y="69" width="3.7" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
+<text  x="1159.79" y="79.5" ></text>
 </g>
 <g >
-<title>bench_find (3,434,819,905 samples, 100.00%)</title><rect x="10.0" y="405" width="1180.0" height="15.0" fill="rgb(248,200,47)" rx="2" ry="2" />
-<text  x="13.00" y="415.5" >bench_find</text>
+<title>AvlTreeMap::find (3,245,727,223 samples, 91.85%)</title><rect x="61.2" y="133" width="1083.8" height="15.0" fill="rgb(209,18,4)" rx="2" ry="2" />
+<text  x="64.19" y="143.5" >AvlTreeMap::find</text>
 </g>
 <g >
-<title>LatDumpCfg::enabled (6,603,049 samples, 0.19%)</title><rect x="1145.6" y="293" width="2.3" height="15.0" fill="rgb(248,200,48)" rx="2" ry="2" />
-<text  x="1148.64" y="303.5" ></text>
+<title>benchmark::State::PauseTiming (46,396,369 samples, 1.31%)</title><rect x="1148.7" y="133" width="15.5" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
+<text  x="1151.69" y="143.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::find (4,417,147 samples, 0.13%)</title><rect x="10.0" y="389" width="1.5" height="15.0" fill="rgb(209,18,4)" rx="2" ry="2" />
-<text  x="13.00" y="399.5" ></text>
+<title>AvlTreeMap::find (8,854,679 samples, 0.25%)</title><rect x="10.0" y="229" width="3.0" height="15.0" fill="rgb(209,18,4)" rx="2" ry="2" />
+<text  x="13.00" y="239.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="293" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="303.5" ></text>
+<title>_IO_acquire_lock_fct (949,513 samples, 0.03%)</title><rect x="17.9" y="133" width="0.3" height="15.0" fill="rgb(214,44,10)" rx="2" ry="2" />
+<text  x="20.92" y="143.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="261" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="271.5" ></text>
+<title>benchmark::internal::(anonymous namespace)::RunInThread (3,509,102,707 samples, 99.30%)</title><rect x="18.2" y="181" width="1171.8" height="15.0" fill="rgb(208,15,3)" rx="2" ry="2" />
+<text  x="21.24" y="191.5" >benchmark::internal::(anonymous namespace)::RunInThread</text>
 </g>
 <g >
-<title>_dl_lookup_symbol_x (460,642 samples, 0.01%)</title><rect x="17.3" y="245" width="0.2" height="15.0" fill="rgb(211,28,6)" rx="2" ry="2" />
-<text  x="20.32" y="255.5" ></text>
+<title>std::ios_base_library_init (698,797 samples, 0.02%)</title><rect x="17.4" y="149" width="0.2" height="15.0" fill="rgb(235,138,33)" rx="2" ry="2" />
+<text  x="20.37" y="159.5" ></text>
 </g>
 <g >
-<title>AvlTreeMap::insert (1,040,975 samples, 0.03%)</title><rect x="1145.3" y="277" width="0.3" height="15.0" fill="rgb(232,128,30)" rx="2" ry="2" />
-<text  x="1148.28" y="287.5" ></text>
+<title>std::locale::locale (698,797 samples, 0.02%)</title><rect x="17.4" y="133" width="0.2" height="15.0" fill="rgb(214,44,10)" rx="2" ry="2" />
+<text  x="20.37" y="143.5" ></text>
 </g>
 <g >
-<title>std::ostream::operator&lt;&lt; (954,551 samples, 0.03%)</title><rect x="17.5" y="341" width="0.3" height="15.0" fill="rgb(213,39,9)" rx="2" ry="2" />
-<text  x="20.47" y="351.5" ></text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (1,170,575,376 samples, 33.13%)</title><rect x="754.1" y="101" width="390.9" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
+<text  x="757.13" y="111.5" >std::__cxx11::basic_string&lt;char, std::char_traits&lt;cha..</text>
 </g>
 <g >
-<title>std::chrono::_V2::steady_clock::now (8,828,710 samples, 0.26%)</title><rect x="1160.1" y="245" width="3.0" height="15.0" fill="rgb(249,203,48)" rx="2" ry="2" />
-<text  x="1163.12" y="255.5" ></text>
+<title>[[vdso]] (8,837,424 samples, 0.25%)</title><rect x="1157.5" y="53" width="3.0" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="1160.53" y="63.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::(anonymous namespace)::RunInThread (3,412,106,806 samples, 99.34%)</title><rect x="17.8" y="341" width="1172.2" height="15.0" fill="rgb(208,15,3)" rx="2" ry="2" />
-<text  x="20.80" y="351.5" >benchmark::internal::(anonymous namespace)::RunInThread</text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (8,854,679 samples, 0.25%)</title><rect x="10.0" y="181" width="3.0" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="13.00" y="191.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (1,024,757,696 samples, 29.83%)</title><rect x="793.2" y="245" width="352.1" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
-<text  x="796.23" y="255.5" >std::__cxx11::basic_string&lt;char, std::char_trai..</text>
+<title>benchmark::internal::BenchmarkRunner::DoNIterations (3,509,102,707 samples, 99.30%)</title><rect x="18.2" y="197" width="1171.8" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="21.24" y="207.5" >benchmark::internal::BenchmarkRunner::DoNIterations</text>
 </g>
 <g >
-<title>[[vdso]] (6,640,472 samples, 0.19%)</title><rect x="1160.9" y="213" width="2.2" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
-<text  x="1163.87" y="223.5" ></text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (1,137,485,786 samples, 32.19%)</title><rect x="765.2" y="85" width="379.8" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
+<text  x="768.17" y="95.5" >std::__cxx11::basic_string&lt;char, std::char_traits&lt;c..</text>
 </g>
 <g >
-<title>_dl_start_user (679,332 samples, 0.02%)</title><rect x="16.9" y="389" width="0.3" height="15.0" fill="rgb(236,145,34)" rx="2" ry="2" />
-<text  x="19.93" y="399.5" ></text>
+<title>__gconv_btwoc_ascii (698,797 samples, 0.02%)</title><rect x="17.4" y="69" width="0.2" height="15.0" fill="rgb(240,164,39)" rx="2" ry="2" />
+<text  x="20.37" y="79.5" ></text>
 </g>
 <g >
-<title>[unknown] (15,740,785 samples, 0.46%)</title><rect x="11.5" y="341" width="5.4" height="15.0" fill="rgb(210,24,5)" rx="2" ry="2" />
-<text  x="14.52" y="351.5" ></text>
+<title>clock_gettime@plt (2,227,181 samples, 0.06%)</title><rect x="1172.3" y="69" width="0.8" height="15.0" fill="rgb(229,112,27)" rx="2" ry="2" />
+<text  x="1175.31" y="79.5" ></text>
 </g>
 <g >
-<title>all (3,434,819,905 samples, 100%)</title><rect x="10.0" y="421" width="1180.0" height="15.0" fill="rgb(213,39,9)" rx="2" ry="2" />
-<text  x="13.00" y="431.5" ></text>
+<title>benchmark::internal::ThreadTimer::ReadCpuTimerOfChoice (4,395,742 samples, 0.12%)</title><rect x="1171.6" y="101" width="1.5" height="15.0" fill="rgb(205,3,0)" rx="2" ry="2" />
+<text  x="1174.58" y="111.5" ></text>
 </g>
 <g >
-<title>__GI___clock_gettime (6,701,233 samples, 0.20%)</title><rect x="1151.0" y="229" width="2.3" height="15.0" fill="rgb(214,45,10)" rx="2" ry="2" />
-<text  x="1153.97" y="239.5" ></text>
+<title>std::chrono::_V2::steady_clock::now (13,154,300 samples, 0.37%)</title><rect x="1150.9" y="85" width="4.4" height="15.0" fill="rgb(249,203,48)" rx="2" ry="2" />
+<text  x="1153.92" y="95.5" ></text>
 </g>
 <g >
-<title>benchmark::internal::BenchmarkInstance::Run (3,412,106,806 samples, 99.34%)</title><rect x="17.8" y="325" width="1172.2" height="15.0" fill="rgb(228,110,26)" rx="2" ry="2" />
-<text  x="20.80" y="335.5" >benchmark::internal::BenchmarkInstance::Run</text>
+<title>dl_main (961,450 samples, 0.03%)</title><rect x="17.6" y="165" width="0.3" height="15.0" fill="rgb(236,145,34)" rx="2" ry="2" />
+<text  x="20.60" y="175.5" ></text>
 </g>
 <g >
-<title>std::locale::_Impl::_Impl (679,332 samples, 0.02%)</title><rect x="16.9" y="261" width="0.3" height="15.0" fill="rgb(225,92,22)" rx="2" ry="2" />
-<text  x="19.93" y="271.5" ></text>
+<title>clock_gettime@plt (2,228,564 samples, 0.06%)</title><rect x="1170.8" y="69" width="0.8" height="15.0" fill="rgb(229,112,27)" rx="2" ry="2" />
+<text  x="1173.84" y="79.5" ></text>
 </g>
 <g >
-<title>benchmark::BenchmarkReporter::PrintBasicContext (954,551 samples, 0.03%)</title><rect x="17.5" y="357" width="0.3" height="15.0" fill="rgb(250,210,50)" rx="2" ry="2" />
-<text  x="20.47" y="367.5" ></text>
+<title>void BenchFindTemplate&lt;BM_Find_Average (3,509,102,707 samples, 99.30%)</title><rect x="18.2" y="149" width="1171.8" height="15.0" fill="rgb(225,93,22)" rx="2" ry="2" />
+<text  x="21.24" y="159.5" >void BenchFindTemplate&lt;BM_Find_Average</text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::_M_assign (4,417,147 samples, 0.13%)</title><rect x="10.0" y="341" width="1.5" height="15.0" fill="rgb(238,153,36)" rx="2" ry="2" />
-<text  x="13.00" y="351.5" ></text>
+<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::operator= (8,854,679 samples, 0.25%)</title><rect x="10.0" y="213" width="3.0" height="15.0" fill="rgb(226,100,24)" rx="2" ry="2" />
+<text  x="13.00" y="223.5" ></text>
 </g>
 <g >
-<title>__memcpy_evex_unaligned_erms (175,506,520 samples, 5.11%)</title><rect x="1023.9" y="229" width="60.3" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
-<text  x="1026.92" y="239.5" >__memc..</text>
+<title>[[vdso]] (13,208,447 samples, 0.37%)</title><rect x="13.0" y="197" width="4.4" height="15.0" fill="rgb(218,60,14)" rx="2" ry="2" />
+<text  x="15.96" y="207.5" ></text>
 </g>
 <g >
-<title>benchmark::State::ResumeTiming (22,242,818 samples, 0.65%)</title><rect x="1158.6" y="293" width="7.6" height="15.0" fill="rgb(218,61,14)" rx="2" ry="2" />
-<text  x="1161.58" y="303.5" ></text>
+<title>[libstdc++.so.6.0.33] (698,797 samples, 0.02%)</title><rect x="17.4" y="117" width="0.2" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
+<text  x="20.37" y="127.5" ></text>
 </g>
 <g >
-<title>std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;::assign (1,078,102,613 samples, 31.39%)</title><rect x="774.9" y="261" width="370.4" height="15.0" fill="rgb(213,37,8)" rx="2" ry="2" />
-<text  x="777.91" y="271.5" >std::__cxx11::basic_string&lt;char, std::char_traits&lt;..</text>
+<title>benchmark::ConsoleReporter::ReportContext (949,513 samples, 0.03%)</title><rect x="17.9" y="213" width="0.3" height="15.0" fill="rgb(235,142,33)" rx="2" ry="2" />
+<text  x="20.92" y="223.5" ></text>
 </g>
 <g >
-<title>_dl_start_final (921,284 samples, 0.03%)</title><rect x="17.2" y="357" width="0.3" height="15.0" fill="rgb(252,216,51)" rx="2" ry="2" />
-<text  x="20.16" y="367.5" ></text>
-</g>
-<g >
-<title>[libstdc++.so.6.0.33] (679,332 samples, 0.02%)</title><rect x="16.9" y="325" width="0.3" height="15.0" fill="rgb(216,51,12)" rx="2" ry="2" />
-<text  x="19.93" y="335.5" ></text>
-</g>
-<g >
-<title>benchmark::internal::ThreadTimer::ReadCpuTimerOfChoice (8,949,481 samples, 0.26%)</title><rect x="1163.1" y="261" width="3.1" height="15.0" fill="rgb(205,3,0)" rx="2" ry="2" />
-<text  x="1166.15" y="271.5" ></text>
+<title>LatDumpCfg::enabled (8,814,505 samples, 0.25%)</title><rect x="1145.7" y="133" width="3.0" height="15.0" fill="rgb(248,200,48)" rx="2" ry="2" />
+<text  x="1148.75" y="143.5" ></text>
 </g>
 </g>
 </svg>
