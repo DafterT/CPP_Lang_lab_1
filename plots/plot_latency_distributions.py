@@ -343,6 +343,118 @@ def plot_scenario_summaries(
         print(f"[ok] individual charts -> {metric_dir}")
 
 
+def _collect_operation_series(
+    scenario_stats: Dict[str, Dict[int, RunningSummary]],
+    scenario_labels: Dict[str, str],
+    operation: str,
+):
+    """Собрать по операции (например, 'Insert') серии для метрик по всем вариантам
+    (Worst/Best/Average и т.п.), выровняв по объединённому множеству размеров N.
+    Возвращает (sizes, series_by_metric) или None, если такой операции нет.
+    """
+    op_lower = operation.lower()
+    keys = [
+        k for k in scenario_stats.keys()
+        if k.split("_", 1)[0].lower() == op_lower
+    ]
+    if not keys:
+        return None
+
+    # Объединённый и отсортированный набор размеров
+    size_set = set()
+    for k in keys:
+        size_set.update(scenario_stats[k].keys())
+    sizes = sorted(size_set)
+
+    def values_for(scen_key: str, metric: str) -> list[float]:
+        by_size = scenario_stats[scen_key]
+        vals: list[float] = []
+        for n in sizes:
+            stat = by_size.get(n)
+            if stat is None:
+                vals.append(math.nan)
+            else:
+                if metric == "min":
+                    vals.append(stat.min_val)
+                elif metric == "mean":
+                    vals.append(stat.mean)
+                elif metric == "max":
+                    vals.append(stat.max_val)
+                elif metric == "median":
+                    vals.append(stat.median)
+                else:  # pragma: no cover
+                    vals.append(math.nan)
+        return vals
+
+    series_by_metric: Dict[str, Dict[str, list[float]]] = {}
+    for metric in ("min", "mean", "max", "median"):
+        series: Dict[str, list[float]] = {}
+        for k in sorted(keys):
+            label = scenario_labels.get(k, k.replace("_", " "))
+            series[label] = values_for(k, metric)
+        series_by_metric[metric] = series
+
+    return sizes, series_by_metric
+
+
+def plot_operation_aggregates(
+    scenario_stats: Dict[str, Dict[int, RunningSummary]],
+    scenario_labels: Dict[str, str],
+    out_dir: Path,
+    operation: str = "Insert",
+) -> None:
+    """Построить сводные графики по операции (например, Insert) для всех её вариантов."""
+    collected = _collect_operation_series(scenario_stats, scenario_labels, operation)
+    if collected is None:
+        return
+    sizes, series_by_metric = collected
+
+    op_folder = out_dir / _sanitize_folder_name(f"{operation}_overall")
+    op_folder.mkdir(parents=True, exist_ok=True)
+
+    # 1) Общий график с min/mean/max для всех вариантов (много серий — по 3 на вариант)
+    combo_mmm: Dict[str, Iterable[float]] = {}
+    for label, vals in series_by_metric["min"].items():
+        combo_mmm[f"{label} — min"] = vals
+    for label, vals in series_by_metric["mean"].items():
+        combo_mmm[f"{label} — mean"] = vals
+    for label, vals in series_by_metric["max"].items():
+        combo_mmm[f"{label} — max"] = vals
+
+    _plot_line_chart(
+        sizes,
+        combo_mmm,
+        f"{operation} — min/mean/max (all variants)",
+        op_folder / "min_mean_max" / "plot.png",
+    )
+    print(f"[ok] {operation.lower()} overall -> {op_folder / 'min_mean_max' / 'plot.png'}")
+
+    # 2) Общий график min & mean (по 2 серии на вариант)
+    combo_mm: Dict[str, Iterable[float]] = {}
+    for label, vals in series_by_metric["min"].items():
+        combo_mm[f"{label} — min"] = vals
+    for label, vals in series_by_metric["mean"].items():
+        combo_mm[f"{label} — mean"] = vals
+
+    _plot_line_chart(
+        sizes,
+        combo_mm,
+        f"{operation} — min & mean (all variants)",
+        op_folder / "min_mean" / "plot.png",
+    )
+    print(f"[ok] {operation.lower()} min/mean overall -> {op_folder / 'min_mean' / 'plot.png'}")
+
+    # 3) Индивидуальные графики по каждой метрике, где серии — это варианты (Worst/Best/Average)
+    for metric in ("min", "mean", "max", "median"):
+        _plot_line_chart(
+            sizes,
+            series_by_metric[metric],
+            f"{operation} — {metric} (all variants)",
+            op_folder / "individual" / metric / "plot.png",
+        )
+    print(f"[ok] {operation.lower()} individual overall -> {op_folder / 'individual'}")
+
+
 def main() -> None:
     args = parse_args()
     out_dir: Path = args.out_dir
@@ -368,6 +480,10 @@ def main() -> None:
         summary.ingest(samples)
 
     plot_scenario_summaries(scenario_stats, scenario_labels, scenario_dir)
+
+    # NEW: сводные графики по операции вставки (Worst/Best/Average вместе)
+    plot_operation_aggregates(scenario_stats, scenario_labels, scenario_dir, operation="Insert")
+
 
 
 if __name__ == "__main__":
