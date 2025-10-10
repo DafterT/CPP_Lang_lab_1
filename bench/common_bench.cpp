@@ -77,6 +77,37 @@ void Warmup(int N) {
     benchmark::ClobberMemory();
 }
 
+// Прогрев поиска: N последовательных find(0..N-1).
+void WarmFind(AvlTreeMap& dict, int N) {
+    std::string tmp;
+    tmp.reserve(16);
+    for (int i = 0; i < N; ++i) {
+        bool ok = dict.find(i, tmp);
+        benchmark::DoNotOptimize(ok);
+        benchmark::DoNotOptimize(tmp.data());
+    }
+    benchmark::ClobberMemory();
+}
+
+void WarmRemove(const std::vector<int>& build,
+                              const std::vector<int>& dels) {
+    const int N = static_cast<int>(dels.size());
+    AvlTreeMap tmp;
+
+    // локальный маленький payload, лишь бы insert прошёл
+    std::string payload(16, 'x');
+
+    for (int k : build) {
+        tmp.insert(k, payload);
+    }
+    for (int i = 0; i < N; ++i) {
+        bool ok = tmp.remove(dels[i]);
+        benchmark::DoNotOptimize(ok);
+    }
+    benchmark::ClobberMemory();
+}
+
+
 // ---------------- Таймер TSC -------------------------
 
 uint64_t read_tsc_cycles() {

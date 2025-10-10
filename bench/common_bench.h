@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "avl_tree_map.h"
 
 // ---------- Конфиг дампа латентностей (через переменные окружения) ----------
 //
@@ -28,6 +29,8 @@ std::vector<int> MakeAscendingOrder(int n);            // 0..N-1
 
 // ---------- Прогрев ----------
 void Warmup(int N);  // лёгкий разовый прогрев кода/кэшей
+void WarmFind(AvlTreeMap& dict, int N);
+void WarmRemove(const std::vector<int>& build, const std::vector<int>& dels);
 
 // ---------- Таймер TSC ----------
 uint64_t read_tsc_cycles();  // rdtsc (x86) или наносекунды (fallback)

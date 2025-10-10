@@ -17,8 +17,6 @@ static void BenchFindTemplate(benchmark::State& state,
     const int N = static_cast<int>(state.range(0));
     const uint32_t seed = 42;
 
-    Warmup(N);
-
     std::vector<int> build = MakeBalancedOrder(N);
     AvlTreeMap dict;
     const int payload_len = 16;
@@ -34,6 +32,8 @@ static void BenchFindTemplate(benchmark::State& state,
     if (cfg.enabled()) {
         lat.reserve((static_cast<int>(queries.size()) + cfg.sample_every - 1) / cfg.sample_every);
     }
+
+    WarmFind(dict, N);
 
     std::string out; 
     out.reserve(payload_len);

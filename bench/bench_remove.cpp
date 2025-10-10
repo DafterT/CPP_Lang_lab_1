@@ -19,8 +19,6 @@ static void BenchRemoveTemplate(benchmark::State& state,
     const int N = static_cast<int>(state.range(0));
     const uint32_t seed = 42;
 
-    Warmup(N);
-
     const std::vector<int> build = build_order(N, seed);
     const std::vector<int> dels  = remove_order(N, seed);
 
@@ -39,6 +37,7 @@ static void BenchRemoveTemplate(benchmark::State& state,
         for (int k : build) {
             dict.insert(k, payload);
         }
+        WarmRemove(build, dels);
 
         state.ResumeTiming();
         for (int i = 0; i < N; ++i) {
